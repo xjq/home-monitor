@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+bin/
+data/
+*.zip
+.env
+.env.*
+.DS_Store
