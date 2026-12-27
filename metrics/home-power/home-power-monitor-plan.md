@@ -69,6 +69,8 @@
 
 用 1 个标准型 Logstore，1 个 Shard。用 `event_type` 区分记录。SLS 只能追加，同一天数据被国网修正后可以再写一条，查询时取最新一条。
 
+SLS Project 使用 `home-monitor-xjq`，电量 Logstore 使用 `home-monitor-electric`。OSS Bucket 使用 `home-monitor-secret`。这三项可以给其他 metric 复用；其他 metric 各自使用独立 Logstore。
+
 不存完整手机号、完整户号、登录令牌。
 
 ### 公共字段
