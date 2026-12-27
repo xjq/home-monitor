@@ -27,7 +27,7 @@ PYTHONPATH=src pytest
 
 需要已开通日志服务、对象存储和函数计算，并准备 RAM 用户 AccessKey（需能创建 SLS、OSS、FC、RAM 角色）。
 
-默认资源名给各个 metric 复用：SLS Project `home-monitor`，OSS Bucket `home-monitor-secret`。电量监控使用 Logstore `home-monitor-electric`。
+默认资源名给各个 metric 复用：SLS Project `home-monitor-xjq`，OSS Bucket `home-monitor-secret`。电量监控使用 Logstore `home-monitor-electric`。
 
 ```bash
 cd metrics/home-power

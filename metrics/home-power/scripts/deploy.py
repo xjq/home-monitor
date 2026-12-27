@@ -349,7 +349,7 @@ def main() -> None:
     ak, sk = require_ak()
     region = env("ALIYUN_REGION", "cn-hangzhou")
     account_id = get_account_id(ak, sk)
-    project = env("SLS_PROJECT", "home-monitor")
+    project = env("SLS_PROJECT", "home-monitor-xjq")
     logstore = env("SLS_LOGSTORE", "home-monitor-electric")
     bucket = env("OSS_BUCKET", "home-monitor-secret")
     role_name = env("FC_ROLE_NAME", "home-monitor-fc")

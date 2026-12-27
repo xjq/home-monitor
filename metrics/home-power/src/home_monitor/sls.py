@@ -48,7 +48,7 @@ def sls_endpoint(region: str, intranet: bool = False) -> str:
 
 
 def project_name() -> str:
-    return os.environ.get("SLS_PROJECT", "home-monitor")
+    return os.environ.get("SLS_PROJECT", "home-monitor-xjq")
 
 
 def logstore_name() -> str:
