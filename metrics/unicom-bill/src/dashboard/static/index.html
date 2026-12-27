@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>联通话费和流量</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="https://turing.captcha.qcloud.com/TJCaptcha.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>联通话费和流量</h1>
+        <p class="muted" id="subtitle">剩余话费、剩余通用流量、预估还能用几天。</p>
+      </header>
+
+      <section id="fetch-banner" class="banner" hidden></section>
+      <section id="login-box" class="card" hidden>
+        <h2>登录中国联通</h2>
+        <p class="muted">登录过期后，先完成联通官方安全验证，再收取短信验证码。安全验证可能是滑块，也可能是按顺序点选图标。</p>
+        <div class="login-row">
+          <input id="phone" type="tel" placeholder="手机号" autocomplete="tel" />
+          <button id="start-login" type="button">开始登录</button>
+        </div>
+        <div id="captcha-box" class="captcha-box" hidden>
+          <p class="muted">请完成下方安全验证。通过后手机会收到短信验证码。</p>
+          <iframe id="risk-frame" title="联通安全验证" src="https://img.client.10010.com/loginRisk/index.html"></iframe>
+        </div>
+        <div class="login-row">
+          <input id="sms-code" type="text" inputmode="numeric" maxlength="6" placeholder="6 位验证码" />
+          <button id="verify-sms" type="button">确认登录</button>
+        </div>
+        <p id="login-msg" class="muted"></p>
+      </section>
+
+      <section id="alert" class="banner" hidden></section>
+
+      <section class="stats">
+        <article class="card">
+          <h2>剩余话费</h2>
+          <p class="stat" id="balance">--</p>
+          <p class="muted" id="real-fee">本月话费 --</p>
+        </article>
+        <article class="card">
+          <h2>剩余通用流量</h2>
+          <p class="stat" id="flow">--</p>
+          <p class="muted" id="flow-used">本月已用 --</p>
+        </article>
+        <article class="card">
+          <h2>预估剩余天数</h2>
+          <p class="stat" id="remain">--</p>
+          <p class="muted" id="exhaust">等待数据</p>
+        </article>
+      </section>
+
+      <section>
+        <h2>流量包</h2>
+        <table>
+          <thead>
+            <tr><th>名称</th><th>类型</th><th>剩余</th></tr>
+          </thead>
+          <tbody id="packs"></tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>预估怎么算</h2>
+        <table>
+          <tbody id="detail"></tbody>
+        </table>
+        <p class="muted small">公式：剩余天数 = 剩余通用流量 ÷（本月已用通用流量 ÷ 本月已过天数）。定向流量不计入。数据每天取一次，页面每小时可刷新。</p>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

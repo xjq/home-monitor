@@ -1,0 +1,4 @@
+aliyun-log-python-sdk>=0.9.12
+oss2>=2.18.0
+# FC Python 3.12 runtime glibc is older than cryptography 51's wheel.
+cryptography==42.0.8

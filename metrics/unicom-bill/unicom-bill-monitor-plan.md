@@ -121,7 +121,7 @@
 
 用 1 个标准型 Logstore，1 个 Shard。用 `event_type` 区分记录。SLS 只能追加，同一时刻的余量可以再写一条，查询时取最新一条。
 
-电量监控和联通监控共用 SLS Project `home-monitor-xjq` 和 OSS Bucket `home-monitor-secret`，但分开 Logstore，避免字段互相混用。电量监控使用 `home-monitor-electric`。
+电量监控和联通监控共用 SLS Project `home-monitor-xjq` 和 OSS Bucket `home-monitor-secret`，但分开 Logstore，避免字段互相混用。电量监控使用 `home-monitor-electric`，联通监控使用 `home-monitor-unicom`。
 
 不存完整手机号、副卡成员号码、机主姓名、登录令牌。
 
@@ -293,7 +293,7 @@ FC 最小实例数设为 0。每次启动后先 `onLine` 续期，再查余额�
 1. 在阿里云创建联通专用 Logstore，按上面的字段建索引并打开统计
 2. 编写采集程序：保存登录态，先续期，再拉取余额、余量和流量包，写入 SLS；每次取数都写 `fetch_log`
 3. 做监控面板：每小时查询 SLS，前端计算通用流量剩余天数，并显示最近一次取数是否成功。面板刷新不会比当天已写入的数据更新
-4. 登录过期时，重新走官方安全验证和短信登录，并更新加密配置
+4. 登录过期时，在面板完成官方安全验证和短信登录。面板会嵌入联通官方验证页，也可能弹出腾讯验证窗口；通过后再填写短信验证码
 5. 如需主动提醒，再加流量不足、话费不足和取数失败通知
 
-当前仓库 `home-monitor` 还没有联通采集代码。这次试用跑在临时环境里，会话文件不适合作为长期存储。
+采集代码、面板和部署脚本在本目录。登录令牌保存在 OSS `unicom-state` 前缀下，不写入 SLS。

@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light;
+  --bg: #f6f4ef;
+  --card: #fff;
+  --text: #1f1d1a;
+  --muted: #6d675e;
+  --line: #e4ddd2;
+  --accent: #0f6e56;
+  --warn: #9a5b00;
+  --danger: #9b2c2c;
+  --ok: #0f6e56;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "PingFang SC", "Noto Sans SC", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+main { max-width: 880px; margin: 0 auto; padding: 28px 18px 48px; }
+h1 { margin: 0 0 6px; font-size: 32px; }
+h2 { margin: 0 0 10px; font-size: 16px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.banner {
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 14px 0;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.banner.warn { border-color: #e6c48a; background: #fff8ea; color: var(--warn); }
+.banner.danger { border-color: #e2b4b4; background: #fff1f1; color: var(--danger); }
+.banner.ok { border-color: #b7d8cc; background: #f1faf6; color: var(--ok); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+.stat { font-size: 28px; margin: 8px 0 4px; font-weight: 650; }
+section { margin-top: 22px; }
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
+td, th { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+td:last-child, th:last-child { text-align: right; }
+th:nth-child(2), td:nth-child(2), td:last-child, th:last-child { white-space: nowrap; }
+.login-row { display: flex; gap: 8px; margin: 8px 0; }
+input {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 16px;
+}
+button {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.captcha-box { margin-top: 10px; }
+iframe {
+  width: 100%;
+  height: 420px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+@media (max-width: 720px) {
+  .stats { grid-template-columns: 1fr; }
+}
