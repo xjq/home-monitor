@@ -1,4 +1,6 @@
-# 家庭电量监控方案
+# 家庭电量监控
+
+本目录是电量监控的全部说明、采集代码、面板和部署脚本。项目总览见仓库根目录 [AGENTS.md](../../AGENTS.md)。
 
 整理日期：2026-12-28（北京时间）
 
@@ -8,7 +10,22 @@
 
 国家电网没有给个人开放的电量接口。可行做法是用社区项目 `sgcc-power` 读取网上国网里已经能看到的数据，再写入阿里云 SLS。前端面板展示余额、近 7 日用电，并自己估算剩余天数。
 
-已验证：用网上国网账号短信登录后，`sgcc-power` 能拉到 2 个户号的余额、日用电和月账单。登录态会落盘，服务重启后不必立刻再收验证码。
+已验证：用网上国网账号短信登录后，`sgcc-power` 能拉到 2 个户号的余额、日用电和月账单。登录态保存在 OSS，函数计算重启后不必立刻再收验证码。
+
+当前已部署：
+
+| 项目 | 值 |
+|---|---|
+| 地域 | `cn-hangzhou` |
+| SLS Project | `home-monitor-xjq` |
+| 电量 Logstore | `home-monitor-electric` |
+| OSS Bucket | `home-monitor-secret` |
+| 登录态对象 | `sgcc-state/state.tar.gz` |
+| 采集函数 | `home-power-collector`，每天 08:00（北京时间） |
+| 面板函数 | `home-power-dashboard` |
+| 面板域名 | `http://monitor.pzzc.online` |
+
+SLS Project 和 OSS Bucket 可以给其他 metric 复用。其他 metric 各自使用独立 Logstore。函数计算默认域名 `*.fcapp.run` 在浏览器里会强制下载，面板走已备案自定义域名。当前域名是 HTTP，不要用 `https://`。
 
 ## 2. 数据从哪来
 
@@ -56,20 +73,26 @@
 - `latest.json`：最近一次快照
 - `history.db`：历史用电、账单、余额
 
-已实测：重启服务后仍保持登录，并再次刷新了数据。
+线上把这个目录打包成 `sgcc-state/state.tar.gz`，放到 OSS Bucket `home-monitor-secret`。采集函数和面板登录都会先下载、再回写这份登录态。
 
 注意：
 
 - 这个项目用短信登录，不保存密码。令牌过期后需要再收一次验证码
-- 未设置 `SGCC_PASSPHRASE` 时，`config.enc` 实际是明文，目录权限需保持仅本机可读
-- 网页默认没有访问密码，只能放在内网，不要直接暴露公网
+- 未设置 `SGCC_PASSPHRASE` 时，`config.enc` 实际是明文
 - 登录令牌不要写入 SLS
+- 面板带访问口令，不要把完整地址发到公开场合
+
+令牌过期时，打开面板，用网上国网手机号收取验证码并登录。也可以在本目录执行：
+
+```bash
+export OSS_BUCKET=home-monitor-secret
+export ALIYUN_REGION=cn-hangzhou
+python3 scripts/login.py --phone <手机号>
+```
 
 ## 5. SLS 数据结构
 
 用 1 个标准型 Logstore，1 个 Shard。用 `event_type` 区分记录。SLS 只能追加，同一天数据被国网修正后可以再写一条，查询时取最新一条。
-
-SLS Project 使用 `home-monitor-xjq`，电量 Logstore 使用 `home-monitor-electric`。OSS Bucket 使用 `home-monitor-secret`。这三项可以给其他 metric 复用；其他 metric 各自使用独立 Logstore。
 
 不存完整手机号、完整户号、登录令牌。
 
@@ -196,7 +219,7 @@ LIMIT 1
 | 监控面板 | 每小时刷新 1 次 | 方便查看，但不会比当天已写入的数据更新 |
 | 预测 | 前端现算 | 不依赖 SLS 覆盖写 |
 
-FC 最小实例数设为 0。登录令牌放在 FC 环境变量或加密配置里。
+FC 最小实例数设为 0。登录态放在 OSS，不放进 SLS。
 
 每次取数结束时必须写 `fetch_log`。即使前面步骤失败，也要尽量把失败日志写进 SLS；如果连 SLS 都写不进去，至少把失败原因留在 FC 运行日志里。
 
@@ -217,6 +240,8 @@ FC 最小实例数设为 0。登录令牌放在 FC 环境变量或加密配置�
 
 设计稿：[家庭电量监控面板](https://cursor.com/canvas/store-87def224-9f6f-4537-a07c-12ea54eaa12c/44ca1bac-1e8f-4aac-9cd9-c3ded6d5dc96)
 
+面板地址需要带访问口令。`/app.js` 和 `/style.css` 可以不带口令加载，否则 HTTP 页面会因为脚本请求失败而显示空白。
+
 ## 8. 费用估算
 
 前提：2 个户号，FC 每天运行约 1 分钟、内存 512 MB，SLS 仪表盘每小时刷新，Logstore 只开 1 个 Shard。
@@ -236,12 +261,44 @@ FC 最小实例数设为 0。登录令牌放在 FC 环境变量或加密配置�
 
 价格依据阿里云 2026 年 12 月公开计费说明，实际以账单为准。
 
-## 9. 后续落地顺序
+## 9. 本地测试和部署
 
-1. 在阿里云创建 SLS Project 和 Logstore，按上面的字段建索引并打开统计
-2. 编写 FC 函数：读取已保存的登录态，拉取两个户号数据，写入 SLS；每次取数都写 `fetch_log`
-3. 做监控面板：每小时查询 SLS，前端计算剩余天数，并显示最近一次取数是否成功
-4. 令牌过期时，重新走一次短信登录并更新配置
-5. 如需主动提醒，再加余额不足通知和取数失败通知
+本地测试：
 
-当前仓库 `home-monitor` 还没有采集代码。这次试用中的 `sgcc-power` 跑在临时环境里，数据目录不适合作为长期存储。
+```bash
+cd metrics/home-power
+python3 -m pip install -r requirements-dev.txt
+PYTHONPATH=src pytest
+```
+
+部署到阿里云前，需要已开通日志服务、对象存储和函数计算，并准备 RAM 用户 AccessKey。该用户需要能创建或更新 SLS、OSS、FC、RAM 角色，以及自定义域名解析。
+
+```bash
+cd metrics/home-power
+export ALIBABA_CLOUD_ACCESS_KEY_ID=...
+export ALIBABA_CLOUD_ACCESS_KEY_SECRET=...
+export ALIYUN_REGION=cn-hangzhou
+
+python3 -m pip install -r requirements-dev.txt
+bash scripts/build_sgcc_power.sh
+python3 scripts/package.py
+python3 scripts/deploy.py
+```
+
+打包时固定 `cryptography==42.0.8` 的 manylinux2014 wheel，避免函数计算因 glibc 版本导入 `oss2` 失败。
+
+部署完成后：
+
+1. 用自定义域名打开面板，不要用函数计算默认域名
+2. 如果提示登录过期，在面板里用网上国网手机号收取验证码并登录
+3. 函数计算会在每天 08:00（北京时间）自动取数
+
+## 10. 目录
+
+| 路径 | 内容 |
+|---|---|
+| `AGENTS.md` | 本说明 |
+| `src/` | 采集、SLS 写入、面板接口 |
+| `src/dashboard/` | 网页面板 |
+| `scripts/` | 构建、打包、部署、登录、本地面板 |
+| `tests/` | 映射和预估测试 |

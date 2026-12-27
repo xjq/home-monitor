@@ -30,6 +30,16 @@ def _query(event: dict) -> dict:
     return {}
 
 
+def _is_https(event: dict) -> bool:
+    headers = _headers(event)
+    proto = headers.get("x-forwarded-proto") or headers.get("x-forwarded-protocol") or ""
+    return proto.split(",")[0].strip().lower() == "https"
+
+
+def _is_public_static(path: str) -> bool:
+    return path in ("/app.js", "/style.css") or path.endswith((".js", ".css"))
+
+
 def _authorized(event: dict) -> bool:
     if not TOKEN:
         return True
@@ -100,6 +110,9 @@ def handler(event, context):
     if path in ("/healthz", "/api/healthz"):
         return _response(200, {"ok": True})
 
+    if method == "GET" and _is_public_static(path):
+        return _static(path)
+
     if not _authorized(event):
         if path.startswith("/api/"):
             return _response(401, {"error": "未授权"})
@@ -111,7 +124,8 @@ def handler(event, context):
 
     extra = {}
     if TOKEN and query.get("token") == TOKEN:
-        extra["Set-Cookie"] = f"dashboard_token={TOKEN}; Path=/; HttpOnly; Secure; SameSite=Lax"
+        secure = "; Secure" if _is_https(event) else ""
+        extra["Set-Cookie"] = f"dashboard_token={TOKEN}; Path=/; HttpOnly{secure}; SameSite=Lax"
 
     try:
         if path == "/api/panel" and method == "GET":
