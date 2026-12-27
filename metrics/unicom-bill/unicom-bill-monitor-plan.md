@@ -121,7 +121,7 @@
 
 用 1 个标准型 Logstore，1 个 Shard。用 `event_type` 区分记录。SLS 只能追加，同一时刻的余量可以再写一条，查询时取最新一条。
 
-电量监控和联通监控可以共用同一个 SLS Project，但建议分开 Logstore，避免字段互相混用。
+电量监控和联通监控共用 SLS Project `home-monitor` 和 OSS Bucket `home-monitor-secret`，但分开 Logstore，避免字段互相混用。电量监控使用 `home-monitor-electric`。
 
 不存完整手机号、副卡成员号码、机主姓名、登录令牌。
 

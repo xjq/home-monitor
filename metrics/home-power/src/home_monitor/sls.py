@@ -52,7 +52,7 @@ def project_name() -> str:
 
 
 def logstore_name() -> str:
-    return os.environ.get("SLS_LOGSTORE", "home-power")
+    return os.environ.get("SLS_LOGSTORE", "home-monitor-electric")
 
 
 def region_name() -> str:
