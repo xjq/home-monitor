@@ -57,6 +57,27 @@ def install_deps(target: Path) -> None:
     unused = target / "elasticsearch"
     if unused.exists():
         shutil.rmtree(unused)
+    # oss2 may pull a newer cryptography wheel that needs GLIBC_2.33.
+    run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "cryptography==42.0.8",
+            "-t",
+            str(target),
+            "--upgrade",
+            "--force-reinstall",
+            "--no-cache-dir",
+            "--no-deps",
+            "--python-version",
+            "312",
+            "--platform",
+            "manylinux2014_x86_64",
+            "--only-binary=:all:",
+        ]
+    )
 
 
 def build_binary() -> Path:
