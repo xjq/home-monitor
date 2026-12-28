@@ -469,7 +469,6 @@ function renderUnicom(unicom) {
 
   phoneEl.textContent = unicom.phone_mask || "";
   const cycle = unicom.cycle || {};
-  const title = unicom.package_name || "通用流量";
   const balance = Number(unicom.balance_yuan || 0);
   const resetText = cnMonthDay(cycle.reset_at || "", true);
   const remainPct = cycle.remain_pct;
@@ -494,21 +493,18 @@ function renderUnicom(unicom) {
 
   board.innerHTML = `
     <article class="unicom-card pace-card ${toneClass}">
-      <div class="pace-top">
-        <span class="pace-plan">${esc(title)}</span>
-        <span class="pace-sub tabular">${esc(subtitle)}</span>
-      </div>
-
-      <div class="power-stats pace-stats">
-        <div class="pace-remain-group">
-          ${buildPaceGauge(remainPct, cycle.ideal_remain_pct)}
-          <div class="stat stat-pace">
-            <span class="stat-label">本月流量剩余</span>
-            <span class="stat-value">${pctHtml}</span>
-          </div>
+      <div class="pace-header">
+        <div class="pace-labels-row">
+          <span class="stat-label pace-label-row">
+            <span class="pace-label-main">本月流量剩余</span>${subtitle ? `<span class="pace-sub tabular">· ${esc(subtitle)}</span>` : ""}
+          </span>
+          <span class="stat-label pace-bal-label">余额</span>
         </div>
-        <div class="stat stat-balance">
-          <span class="stat-label">余额</span>
+        <div class="pace-values-row">
+          <div class="pace-remain-val">
+            ${buildPaceGauge(remainPct, cycle.ideal_remain_pct)}
+            <span class="stat-value stat-pace">${pctHtml}</span>
+          </div>
           <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
         </div>
       </div>

@@ -471,38 +471,58 @@ body {
 .pace-card.warn { --tone: var(--warn); }
 .pace-card.danger { --tone: var(--danger); }
 
-.pace-top {
+.pace-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pace-labels-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.pace-plan {
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.pace-sub {
-  color: var(--text-muted);
-}
-
-.pace-stats {
-  align-items: center;
-}
-
-.pace-remain-group {
-  display: inline-flex;
-  align-items: center;
   gap: 12px;
 }
 
+.pace-label-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+}
+
+.pace-label-main {
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pace-sub {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.pace-bal-label {
+  flex-shrink: 0;
+}
+
+.pace-values-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pace-remain-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .pace-gauge {
-  width: 46px;
-  height: 46px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
   display: block;
 }
@@ -644,12 +664,12 @@ body {
   }
 
   .pace-gauge {
-    width: 40px;
-    height: 40px;
+    width: 32px;
+    height: 32px;
   }
 
-  .pace-remain-group {
-    gap: 10px;
+  .pace-remain-val {
+    gap: 8px;
   }
 
   .pace-yaxis,
