@@ -238,80 +238,150 @@ function buildBurndownChart({
 }
 
 /**
- * SVG 7-Day Daily Usage Bar Chart with horizontal daily average line.
+ * Daily usage bar chart (defaults to 30 days) with dashed average line,
+ * peak value label, sparse date ticks, and per-day hover readout.
  */
-function buildSevenDayChart(days, avgKwh, chartId) {
+function buildUsageBars({ days, avgKwh, windowDays = 30 }) {
   const width = 460;
-  const height = 156;
-  const padTop = 24;
-  const padBottom = 24;
-  const padLeft = 8;
-  const padRight = 8;
-  const plotW = width - padLeft - padRight;
+  const height = 168;
+  const padTop = 34;
+  const padBottom = 26;
+  const padLeft = 4;
+  const padRight = 4;
   const plotH = height - padTop - padBottom;
+  const plotW = width - padLeft - padRight;
+  const baseY = padTop + plotH;
+  const avg = Number(avgKwh || 0);
+  const spanDays = (days && days.length) || windowDays;
+  const defaultReadout = avg > 0 ? `日均 ${avg.toFixed(1)}` : "";
+
+  const header = `
+    <text class="tl-region" x="${padLeft}" y="14">近 ${spanDays} 日用电 · kWh</text>
+    <text class="tl-avg-label tabular" x="${width - padRight}" y="14" text-anchor="end" data-default="${esc(defaultReadout)}">${esc(defaultReadout)}</text>
+  `;
 
   if (!days || !days.length) {
     return `
-      <svg class="svg-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="7日日均用电图">
-        <line class="axis-line" x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" />
-        <text class="axis-tick" x="${width / 2}" y="${height / 2}" text-anchor="middle">暂无 7 日数据</text>
+      <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 ${spanDays} 日用电">
+        ${header}
+        <line class="axis-line" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
+        <text class="axis-tick" x="${width / 2}" y="${baseY - plotH / 2}" text-anchor="middle">暂无用电数据</text>
       </svg>
     `;
   }
 
   const values = days.map((d) => Number(d.kwh || 0));
-  const maxVal = Math.max(...values, Number(avgKwh || 0), 1) * 1.15;
   const peakVal = Math.max(...values);
+  const peakIdx = peakVal > 0 ? values.lastIndexOf(peakVal) : -1;
+  const maxVal = Math.max(peakVal, avg, 1) * 1.18;
   const slotW = plotW / days.length;
-  const barW = Math.min(36, slotW * 0.56);
-  const avgY = avgKwh > 0 ? padTop + plotH - (avgKwh / maxVal) * plotH : null;
+  const dense = days.length > 10;
+  const barW = dense ? Math.max(4, Math.min(14, slotW * 0.64)) : Math.min(30, slotW * 0.5);
+  const barRx = dense ? 2.5 : 5;
 
-  const avgLine =
-    avgY != null
-      ? `<line class="avg-line" x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${width - padRight}" y2="${avgY.toFixed(1)}" />`
-      : "";
+  const tickSet = new Set();
+  if (dense) {
+    const last = days.length - 1;
+    for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+      tickSet.add(Math.round(last * frac));
+    }
+  } else {
+    for (let i = 0; i < days.length; i += 1) tickSet.add(i);
+  }
 
+  const fmtTick = (iso) => {
+    const m = Number((iso || "").slice(5, 7));
+    const d = Number((iso || "").slice(8, 10));
+    return m && d ? `${m}/${d}` : shortDate(iso);
+  };
+
+  let prevMonth = "";
   const bars = days
     .map((day, idx) => {
-      const val = Number(day.kwh || 0);
+      const val = values[idx];
       const isZero = val <= 0;
-      const isPeak = val === peakVal && peakVal > 0 && days.length > 1;
-      const barH = isZero ? 2 : Math.max(4, (val / maxVal) * plotH);
-      const cx = padLeft + slotW * idx + slotW / 2;
-      const x = cx - barW / 2;
-      const y = padTop + plotH - barH;
-      const fill = isZero ? "rgba(28, 25, 23, 0.14)" : isPeak ? `url(#peak-${chartId})` : `url(#bar-${chartId})`;
-      const rx = isZero ? 1 : 5.5;
-      const valClass = isPeak ? "is-peak" : isZero ? "is-zero" : "";
+      const isPeak = idx === peakIdx;
+      const barH = isZero ? 2 : Math.max(3, (val / maxVal) * plotH);
+      const slotX = padLeft + slotW * idx;
+      const cx = slotX + slotW / 2;
+      const y = baseY - barH;
 
+      let tickSvg = "";
+      if (tickSet.has(idx)) {
+        let label;
+        if (dense) {
+          label = fmtTick(day.date);
+        } else {
+          const month = (day.date || "").slice(5, 7);
+          const dayNum = String(Number((day.date || "").slice(8, 10)) || "");
+          label = month && month !== prevMonth ? `${Number(month)}/${dayNum}` : dayNum;
+          prevMonth = month;
+        }
+        const anchor = dense && idx === 0 ? "start" : dense && idx === days.length - 1 ? "end" : "middle";
+        const tx = dense && idx === 0 ? padLeft : dense && idx === days.length - 1 ? width - padRight : cx;
+        tickSvg = `<text class="axis-tick tabular" x="${tx.toFixed(1)}" y="${height - 8}" text-anchor="${anchor}">${esc(label)}</text>`;
+      }
+
+      let valSvg = "";
+      if (!dense) {
+        valSvg = `<text class="tl-bar-val tabular" x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle">${isZero ? "0" : val.toFixed(1)}</text>`;
+      } else if (isPeak) {
+        const anchor = idx <= 1 ? "start" : idx >= days.length - 2 ? "end" : "middle";
+        const vx = idx <= 1 ? padLeft : idx >= days.length - 2 ? width - padRight : cx;
+        valSvg = `<text class="tl-bar-val is-peak tabular" x="${vx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="${anchor}">${val.toFixed(1)}</text>`;
+      }
+
+      const barClass = isZero ? "tl-bar is-zero" : isPeak && dense ? "tl-bar is-peak" : "tl-bar";
       return `
-        <g class="bar-group">
+        <g class="bar-group" data-date="${esc(fmtTick(day.date))}" data-kwh="${val.toFixed(1)}">
           <title>${esc(day.date)}：${val.toFixed(2)} kWh</title>
-          <rect class="bar-rect" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="${rx}" fill="${fill}" />
-          <text class="bar-val tabular ${valClass}" x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle">${val.toFixed(1)}</text>
-          <text class="axis-tick tabular" x="${cx.toFixed(1)}" y="${height - 6}" text-anchor="middle">${esc(shortDate(day.date))}</text>
+          <rect class="tl-hit" x="${slotX.toFixed(1)}" y="${padTop - 8}" width="${slotW.toFixed(1)}" height="${plotH + 8}" fill="transparent" />
+          <rect class="${barClass}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="${isZero ? 1 : barRx}" />
+          ${valSvg}
+          ${tickSvg}
         </g>
       `;
     })
     .join("");
 
+  const avgLine =
+    avg > 0
+      ? `<line class="avg-line" x1="${padLeft}" y1="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" x2="${width - padRight}" y2="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" />`
+      : "";
+
   return `
-    <svg class="svg-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="7日日均用电图">
-      <defs>
-        <linearGradient id="bar-${chartId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#14b8a6" />
-          <stop offset="100%" stop-color="#0f766e" stop-opacity="0.82" />
-        </linearGradient>
-        <linearGradient id="peak-${chartId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#f59e0b" />
-          <stop offset="100%" stop-color="#d97706" stop-opacity="0.88" />
-        </linearGradient>
-      </defs>
+    <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 ${spanDays} 日用电">
+      ${header}
+      <line class="axis-line" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
       ${avgLine}
-      <line class="axis-line" x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" />
       ${bars}
     </svg>
   `;
+}
+
+function bindChartHover(container) {
+  container.querySelectorAll(".timeline-chart").forEach((svg) => {
+    const readout = svg.querySelector(".tl-avg-label");
+    if (!readout) return;
+    const def = readout.dataset.default || "";
+    svg.addEventListener("pointerover", (ev) => {
+      const g = ev.target.closest(".bar-group");
+      if (!g) return;
+      readout.textContent = `${g.dataset.date} · ${g.dataset.kwh} kWh`;
+      readout.classList.add("is-active");
+    });
+    svg.addEventListener("pointerleave", () => {
+      readout.textContent = def;
+      readout.classList.remove("is-active");
+    });
+  });
+}
+
+function powerTone(remainDays) {
+  if (remainDays == null) return "neutral";
+  if (remainDays <= 5) return "danger";
+  if (remainDays <= 14) return "warn";
+  return "ok";
 }
 
 function renderPower(power) {
@@ -324,57 +394,52 @@ function renderPower(power) {
   }
 
   grid.innerHTML = households
-    .map((h, idx) => {
+    .map((h) => {
       const forecast = h.forecast || {};
+      const balance = Number(h.balance_yuan || 0);
       const remain = forecast.remain_days;
-      const tone = toneForDays(remain);
+      const exhausted = balance <= 0;
+      const tone = exhausted ? "danger" : powerTone(remain);
       const title = h.cons_no_tail ? `户号 ${h.cons_no_tail}` : h.household_name || "电表";
+      const avgKwh = Number(forecast.avg_kwh || 0);
+      const dailyCost = Number(forecast.daily_cost || 0);
+      let daysHtml;
+      if (exhausted) {
+        daysHtml = `<span class="stat-big">已用尽</span>`;
+      } else if (remain != null) {
+        daysHtml = `<span class="stat-big tabular">${esc(formatDays(remain).replace(" 天", ""))}</span><span class="stat-unit">天</span>`;
+      } else {
+        daysHtml = `<span class="stat-big muted">--</span>`;
+      }
 
       return `
-        <article class="household-card">
-          <div class="household-head">
-            <div class="meter-id">
-              <span class="meter-icon" aria-hidden="true">${ICONS.home}</span>
-              <h3 class="meter-name tabular">${esc(title)}</h3>
+        <article class="household-card power-card ${tone}">
+          <div class="power-card-top">
+            <span class="meter-tag tabular">${ICONS.home}<span>${esc(title)}</span></span>
+            ${dailyCost > 0 ? `<span class="power-meta tabular">约 ${esc(money(dailyCost))}/天</span>` : ""}
+          </div>
+
+          <div class="power-stats">
+            <div class="stat stat-days">
+              <span class="stat-label">还可用</span>
+              <span class="stat-value">${daysHtml}</span>
             </div>
-            <div class="balance-badge">
-              <span class="balance-label">余额</span>
-              <span class="balance-amount tabular ${tone}">${money(h.balance_yuan)}</span>
+            <div class="stat stat-balance">
+              <span class="stat-label">余额</span>
+              <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
             </div>
           </div>
 
-          <div class="charts-stack">
-            <div class="chart-panel">
-              <div class="chart-head">
-                <span class="chart-label">${ICONS.trendDown}<span>余额耗尽预测</span></span>
-                <span class="chart-pill tabular ${tone}">约 ${esc(formatDays(remain))}</span>
-              </div>
-              ${buildBurndownChart({
-                chartId: `p-${idx}`,
-                startValue: h.balance_yuan,
-                remainDays: remain,
-                startIso: forecast.latest_date || "",
-                exhaustIso: forecast.exhaust_date || "",
-                unitPrefix: "¥",
-                tone,
-              })}
-            </div>
-
-            <div class="chart-panel">
-              <div class="chart-head">
-                <span class="chart-label">${ICONS.chart}<span>7日日均</span></span>
-                <span class="legend-inline tabular">
-                  <span class="legend-item"><span class="legend-dash" aria-hidden="true"></span><span>日均 ${Number(forecast.avg_kwh || 0).toFixed(1)} kWh</span></span>
-                  <span class="legend-item"><span class="legend-dot" aria-hidden="true"></span><span>峰值</span></span>
-                </span>
-              </div>
-              ${buildSevenDayChart(forecast.days || [], forecast.avg_kwh || 0, `d-${idx}`)}
-            </div>
-          </div>
+          ${buildUsageBars({
+            days: forecast.days || [],
+            avgKwh,
+            windowDays: forecast.window_days || 30,
+          })}
         </article>
       `;
     })
     .join("");
+  bindChartHover(grid);
 }
 
 function buildBalanceDonut(balanceVal, realFeeVal) {

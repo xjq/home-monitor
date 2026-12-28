@@ -147,18 +147,16 @@ def test_build_panel_aggregates_power_and_unicom():
     assert hh["cons_no_tail"] == "292065"
     assert hh["balance_yuan"] == 90.78
     assert hh["last_month"]["bill_month"] == "2026-11"
-    assert hh["forecast"]["avg_kwh"] == 10.54
-    assert len(hh["forecast"]["days"]) == 7
-    assert [d["date"] for d in hh["forecast"]["days"]] == [
-        "2026-12-19",
-        "2026-12-20",
-        "2026-12-21",
-        "2026-12-22",
-        "2026-12-23",
-        "2026-12-24",
-        "2026-12-25",
+    assert hh["forecast"]["window_days"] == 30
+    assert hh["forecast"]["total_kwh"] == 73.81
+    assert hh["forecast"]["avg_kwh"] == 2.46
+    assert len(hh["forecast"]["days"]) == 30
+    assert hh["forecast"]["days"][0] == {"date": "2026-11-26", "kwh": 0.0}
+    assert hh["forecast"]["days"][-3:] == [
+        {"date": "2026-12-23", "kwh": 0.0},
+        {"date": "2026-12-24", "kwh": 27.6},
+        {"date": "2026-12-25", "kwh": 46.21},
     ]
-    assert [d["kwh"] for d in hh["forecast"]["days"]] == [0.0, 0.0, 0.0, 0.0, 0.0, 27.6, 46.21]
 
     assert panel["unicom"]["fetch"]["status"] == "success"
     assert panel["unicom"]["has_data"] is True
@@ -174,6 +172,7 @@ def test_forecast_fills_missing_days_as_zero_and_skips_pending():
     from web_panel.power import forecast_from_days
 
     days = [
+        {"usage_date": "2026-11-20", "usage_kwh": 99.0, "data_status": "ready"},
         {"usage_date": "2026-12-14", "usage_kwh": 15.58, "data_status": "ready"},
         {"usage_date": "2026-12-15", "usage_kwh": 53.46, "data_status": "ready"},
         {"usage_date": "2026-12-18", "usage_kwh": 39.96, "data_status": "ready"},
@@ -184,19 +183,14 @@ def test_forecast_fills_missing_days_as_zero_and_skips_pending():
         {"usage_date": "2026-12-26", "usage_kwh": 0, "data_status": "pending"},
     ]
     result = forecast_from_days(90.78, days, 0.4733)
-    assert [d["date"] for d in result["days"]] == [
-        "2026-12-19",
-        "2026-12-20",
-        "2026-12-21",
-        "2026-12-22",
-        "2026-12-23",
-        "2026-12-24",
-        "2026-12-25",
-    ]
-    assert [d["kwh"] for d in result["days"]] == [0.0, 0.0, 15.44, 51.9, 0.0, 27.6, 46.21]
-    assert result["week_total"] == 141.15
-    assert result["avg_kwh"] == 20.16
-    assert result["remain_days"] == 9.5
+    assert result["window_days"] == 30
+    assert len(result["days"]) == 30
+    assert result["days"][0]["date"] == "2026-11-26"
+    assert result["days"][-1]["date"] == "2026-12-25"
+    assert sum(1 for d in result["days"] if d["kwh"] == 0.0) == 23
+    assert result["total_kwh"] == 250.15
+    assert result["avg_kwh"] == 8.34
+    assert result["remain_days"] == 23.0
 
 
 def test_build_panel_isolates_store_failure():

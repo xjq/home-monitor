@@ -26,7 +26,15 @@ def sanitize_error(message: str) -> str:
     return text[:180]
 
 
-def forecast_from_days(balance: float, days: list[dict[str, Any]], price: float) -> dict[str, Any]:
+FORECAST_WINDOW_DAYS = 30
+
+
+def forecast_from_days(
+    balance: float,
+    days: list[dict[str, Any]],
+    price: float,
+    window_days: int = FORECAST_WINDOW_DAYS,
+) -> dict[str, Any]:
     kwh_by_date: dict[str, float] = {}
     published_dates: list[str] = []
     for d in days:
@@ -50,7 +58,8 @@ def forecast_from_days(balance: float, days: list[dict[str, Any]], price: float)
             "price": round(price, 4),
             "daily_cost": 0.0,
             "remain_days": None,
-            "week_total": 0.0,
+            "window_days": window_days,
+            "total_kwh": 0.0,
             "latest_date": "",
             "exhaust_date": None,
             "days": [],
@@ -59,24 +68,26 @@ def forecast_from_days(balance: float, days: list[dict[str, Any]], price: float)
     latest = max(published_dates)
     end_dt = datetime.strptime(latest, "%Y-%m-%d")
     window = []
-    for offset in range(6, -1, -1):
+    for offset in range(window_days - 1, -1, -1):
         day_str = (end_dt - timedelta(days=offset)).strftime("%Y-%m-%d")
         window.append({"date": day_str, "kwh": kwh_by_date.get(day_str, 0.0)})
 
+    total_kwh = sum(d["kwh"] for d in window)
+    avg_kwh = total_kwh / len(window)
+
     if price <= 0:
         return {
-            "avg_kwh": 0.0,
+            "avg_kwh": round(avg_kwh, 2),
             "price": round(price, 4),
             "daily_cost": 0.0,
             "remain_days": None,
-            "week_total": 0.0,
+            "window_days": len(window),
+            "total_kwh": round(total_kwh, 2),
             "latest_date": latest,
             "exhaust_date": None,
             "days": window,
         }
 
-    week_total = sum(d["kwh"] for d in window)
-    avg_kwh = week_total / len(window)
     daily_cost = avg_kwh * price
     remain_days = balance / daily_cost if daily_cost > 0 else None
     exhaust = None
@@ -87,7 +98,8 @@ def forecast_from_days(balance: float, days: list[dict[str, Any]], price: float)
         "price": round(price, 4),
         "daily_cost": round(daily_cost, 2),
         "remain_days": None if remain_days is None else round(remain_days, 1),
-        "week_total": round(week_total, 2),
+        "window_days": len(window),
+        "total_kwh": round(total_kwh, 2),
         "latest_date": latest,
         "exhaust_date": exhaust,
         "days": window,
@@ -128,7 +140,7 @@ def build_power_section(log_store: Any, now: int | None = None) -> dict[str, Any
         log_store.query("metric: home-power and event_type: balance", now - 14 * day, now + 60, limit=100),
         "household_id",
     )
-    daily_rows = log_store.query("metric: home-power and event_type: daily_usage", now - 40 * day, now + day, limit=400)
+    daily_rows = log_store.query("metric: home-power and event_type: daily_usage", now - 40 * day, now + day, limit=3000)
     monthly_rows = log_store.query("metric: home-power and event_type: monthly_bill", now - 400 * day, now + day, limit=200)
 
     daily_latest: dict[tuple[str, str], dict[str, Any]] = {}
