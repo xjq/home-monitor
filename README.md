@@ -7,7 +7,7 @@
 | 目录 | 内容 |
 |---|---|
 | [metrics/home-power](metrics/home-power) | 电量监控：说明、方案、采集、面板、部署脚本 |
-| [metrics/unicom-bill](metrics/unicom-bill) | 联通话费和流量监控：方案 |
+| [metrics/unicom-bill](metrics/unicom-bill) | 联通话费和流量监控：说明、方案、采集、面板、部署脚本 |
 
 ## 电量监控
 
@@ -15,4 +15,4 @@
 
 ## 联通话费和流量监控
 
-方案见 [metrics/unicom-bill/unicom-bill-monitor-plan.md](metrics/unicom-bill/unicom-bill-monitor-plan.md)。采集代码尚未落地。
+说明见 [metrics/unicom-bill/AGENTS.md](metrics/unicom-bill/AGENTS.md)。
