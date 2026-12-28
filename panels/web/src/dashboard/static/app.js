@@ -257,128 +257,74 @@ function cnDate(iso) {
 }
 
 /**
- * Combined power timeline: past 7 days usage bars on the left, then the
- * projected balance burndown from the latest data date to the run-out date.
- * The two halves use independent vertical scales; only the time axis is shared.
+ * Past 7 days usage bars with a dashed daily-average reference line.
  */
-function buildPowerTimeline({ chartId, days, avgKwh, balance, remainDays, latestIso, exhaustIso, tone }) {
+function buildSevenDayBars({ days, avgKwh }) {
   const width = 460;
-  const height = 196;
-  const padTop = 40;
-  const padBottom = 28;
+  const height = 168;
+  const padTop = 34;
+  const padBottom = 26;
   const padLeft = 4;
-  const padRight = 18;
+  const padRight = 4;
   const plotH = height - padTop - padBottom;
-  const baseY = padTop + plotH;
   const plotW = width - padLeft - padRight;
-  const pastW = plotW * 0.47;
-  const dividerX = padLeft + pastW;
-  const fx0 = dividerX + 10;
-  const fxEnd = width - padRight;
-  const palette = TONE_PALETTE[tone] || TONE_PALETTE.ok;
+  const baseY = padTop + plotH;
+  const avg = Number(avgKwh || 0);
 
-  // ---- Past 7 days ----
-  let pastSvg = "";
-  if (days && days.length) {
-    const values = days.map((d) => Number(d.kwh || 0));
-    const maxVal = Math.max(...values, Number(avgKwh || 0), 1) * 1.22;
-    const slotW = pastW / days.length;
-    const barW = Math.min(18, slotW * 0.58);
-    let prevMonth = "";
-    pastSvg = days
-      .map((day, idx) => {
-        const val = Number(day.kwh || 0);
-        const isZero = val <= 0;
-        const barH = isZero ? 2 : Math.max(3, (val / maxVal) * plotH);
-        const cx = padLeft + slotW * idx + slotW / 2;
-        const y = baseY - barH;
-        const month = (day.date || "").slice(5, 7);
-        const dayNum = String(Number((day.date || "").slice(8, 10)) || "");
-        const label = month && month !== prevMonth ? `${Number(month)}/${dayNum}` : dayNum;
-        prevMonth = month;
-        return `
-          <g class="bar-group">
-            <title>${esc(day.date)}：${val.toFixed(2)} kWh</title>
-            <rect class="tl-bar${isZero ? " is-zero" : ""}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="${isZero ? 1 : 4}" />
-            <text class="tl-bar-val tabular" x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle">${isZero ? "0" : val.toFixed(1)}</text>
-            <text class="axis-tick tabular" x="${cx.toFixed(1)}" y="${height - 9}" text-anchor="middle">${esc(label)}</text>
-          </g>
-        `;
-      })
-      .join("");
-    if (avgKwh > 0) {
-      const avgY = baseY - (avgKwh / maxVal) * plotH;
-      pastSvg = `<line class="avg-line" x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${dividerX - 4}" y2="${avgY.toFixed(1)}" />${pastSvg}`;
-    }
-  } else {
-    pastSvg = `<text class="axis-tick" x="${(padLeft + dividerX) / 2}" y="${baseY - plotH / 2}" text-anchor="middle">暂无 7 日数据</text>`;
-  }
+  const header = `
+    <text class="tl-region" x="${padLeft}" y="14">近 7 日用电 · kWh</text>
+    ${avg > 0 ? `<text class="tl-avg-label tabular" x="${width - padRight}" y="14" text-anchor="end">日均 ${avg.toFixed(1)}</text>` : ""}
+  `;
 
-  // ---- Future burndown ----
-  let futureSvg = "";
-  const bal = Number(balance || 0);
-  if (remainDays == null || remainDays <= 0 || bal <= 0) {
-    const msg = bal <= 0 ? "余额已用尽" : "暂无消耗速率";
-    futureSvg = `<text class="tl-future-empty" x="${(fx0 + fxEnd) / 2}" y="${baseY - plotH / 2}" text-anchor="middle" fill="${palette.text}">${msg}</text>`;
-  } else {
-    const yTop = padTop + 6;
-    const spanW = fxEnd - fx0;
-    const startDt = parseIsoUtc(latestIso);
-    // Month ticks between data date and run-out date.
-    let ticks = "";
-    if (startDt) {
-      const months = [];
-      let cursor = new Date(Date.UTC(startDt.getUTCFullYear(), startDt.getUTCMonth() + 1, 1));
-      while (true) {
-        const offset = (cursor - startDt) / 86400000;
-        if (offset >= remainDays) break;
-        months.push({ offset, dt: cursor });
-        cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
-      }
-      const stride = Math.max(1, Math.ceil(months.length / 5));
-      ticks = months
-        .filter((_, i) => i % stride === 0)
-        .map(({ offset, dt }) => {
-          const x = fx0 + (offset / remainDays) * spanW;
-          if (x - fx0 < 18 || fxEnd - x < 40) return "";
-          const m = dt.getUTCMonth() + 1;
-          const label = m === 1 ? `${dt.getUTCFullYear()}/1` : `${m}月`;
-          return `
-            <line class="tl-month-tick" x1="${x.toFixed(1)}" y1="${yTop}" x2="${x.toFixed(1)}" y2="${baseY}" />
-            <text class="axis-tick tabular" x="${x.toFixed(1)}" y="${height - 9}" text-anchor="middle">${esc(label)}</text>
-          `;
-        })
-        .join("");
-    }
-    const endLabel = exhaustIso ? shortDate(exhaustIso).replace("-", "/") : `+${Math.round(remainDays)}天`;
-    futureSvg = `
-      ${ticks}
-      <polygon points="${fx0},${yTop} ${fxEnd},${baseY} ${fx0},${baseY}" fill="url(#burn-${chartId})" />
-      <line class="burndown-line" x1="${fx0}" y1="${yTop}" x2="${fxEnd}" y2="${baseY}" stroke="${palette.stroke}" />
-      <circle cx="${fx0}" cy="${yTop}" r="3.6" fill="#ffffff" stroke="${palette.stroke}" stroke-width="2.2" />
-      <text class="tl-start-val tabular" x="${fx0 + 8}" y="${yTop - 4}">${esc(money(bal))}</text>
-      <circle cx="${fxEnd}" cy="${baseY}" r="8" fill="${palette.stroke}" opacity="0.16" />
-      <circle cx="${fxEnd}" cy="${baseY}" r="4.2" fill="${palette.stroke}" />
-      <text class="tl-end-label tabular" x="${fxEnd + 4}" y="${baseY - 14}" text-anchor="end" fill="${palette.text}">用尽</text>
-      <text class="tl-end-date tabular" x="${fxEnd + 6}" y="${height - 9}" text-anchor="end" fill="${palette.text}">${esc(endLabel)}</text>
+  if (!days || !days.length) {
+    return `
+      <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 7 日用电">
+        ${header}
+        <line class="axis-line" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
+        <text class="axis-tick" x="${width / 2}" y="${baseY - plotH / 2}" text-anchor="middle">暂无 7 日数据</text>
+      </svg>
     `;
   }
 
+  const values = days.map((d) => Number(d.kwh || 0));
+  const maxVal = Math.max(...values, avg, 1) * 1.18;
+  const slotW = plotW / days.length;
+  const barW = Math.min(30, slotW * 0.5);
+  let prevMonth = "";
+
+  const bars = days
+    .map((day, idx) => {
+      const val = values[idx];
+      const isZero = val <= 0;
+      const barH = isZero ? 2 : Math.max(3, (val / maxVal) * plotH);
+      const cx = padLeft + slotW * idx + slotW / 2;
+      const y = baseY - barH;
+      const month = (day.date || "").slice(5, 7);
+      const dayNum = String(Number((day.date || "").slice(8, 10)) || "");
+      const label = month && month !== prevMonth ? `${Number(month)}/${dayNum}` : dayNum;
+      prevMonth = month;
+      return `
+        <g class="bar-group">
+          <title>${esc(day.date)}：${val.toFixed(2)} kWh</title>
+          <rect class="tl-bar${isZero ? " is-zero" : ""}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="${isZero ? 1 : 5}" />
+          <text class="tl-bar-val tabular" x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle">${isZero ? "0" : val.toFixed(1)}</text>
+          <text class="axis-tick tabular" x="${cx.toFixed(1)}" y="${height - 8}" text-anchor="middle">${esc(label)}</text>
+        </g>
+      `;
+    })
+    .join("");
+
+  const avgLine =
+    avg > 0
+      ? `<line class="avg-line" x1="${padLeft}" y1="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" x2="${width - padRight}" y2="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" />`
+      : "";
+
   return `
-    <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 7 日用电与余额耗尽预测">
-      <defs>
-        <linearGradient id="burn-${chartId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${palette.fillTop}" stop-opacity="0.26" />
-          <stop offset="100%" stop-color="${palette.fillTop}" stop-opacity="0.03" />
-        </linearGradient>
-      </defs>
-      <text class="tl-region" x="${padLeft}" y="14">近 7 日用电 · kWh</text>
-      <text class="tl-region" x="${dividerX + 8}" y="14">余额预计消耗</text>
-      <rect class="tl-future-bg" x="${dividerX}" y="${padTop - 14}" width="${fxEnd - dividerX + padRight - 4}" height="${plotH + 14}" rx="8" />
-      <line class="axis-line" x1="${padLeft}" y1="${baseY}" x2="${fxEnd}" y2="${baseY}" />
-      <line class="tl-divider" x1="${dividerX}" y1="${padTop - 14}" x2="${dividerX}" y2="${baseY + 4}" />
-      ${pastSvg}
-      ${futureSvg}
+    <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 7 日用电">
+      ${header}
+      <line class="axis-line" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
+      ${avgLine}
+      ${bars}
     </svg>
   `;
 }
@@ -427,7 +373,6 @@ function renderPower(power) {
 
       const meta = [
         `余额 ${money(balance)}`,
-        avgKwh > 0 ? `日均 ${avgKwh.toFixed(1)} kWh` : "",
         dailyCost > 0 ? `约 ${money(dailyCost)}/天` : "",
       ]
         .filter(Boolean)
@@ -449,16 +394,7 @@ function renderPower(power) {
             <div class="runout-days">${heroSub}</div>
           </div>
 
-          ${buildPowerTimeline({
-            chartId: `p-${idx}`,
-            days: forecast.days || [],
-            avgKwh,
-            balance,
-            remainDays: remain,
-            latestIso: forecast.latest_date || "",
-            exhaustIso: forecast.exhaust_date || "",
-            tone,
-          })}
+          ${buildSevenDayBars({ days: forecast.days || [], avgKwh })}
         </article>
       `;
     })
