@@ -27,14 +27,31 @@ def zip_dir(folder: Path, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists():
         dest.unlink()
-    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for path in folder.rglob("*"):
             if path.is_file():
                 arcname = path.relative_to(folder).as_posix()
                 info = zipfile.ZipInfo.from_file(path, arcname)
+                info.compress_type = zipfile.ZIP_DEFLATED
                 if path.name == "sgcc-power" or path.suffix == "":
                     info.external_attr = 0o755 << 16
                 zf.writestr(info, path.read_bytes())
+
+
+def prune_unused(target: Path) -> None:
+    for pattern in ("elasticsearch", "elasticsearch-*.dist-info", "elastic_transport", "elastic_transport-*.dist-info"):
+        for path in target.glob(pattern):
+            if path.is_dir():
+                shutil.rmtree(path)
+            elif path.is_file():
+                path.unlink()
+    for path in list(target.rglob("__pycache__")):
+        if path.is_dir():
+            shutil.rmtree(path)
+    for pattern in ("*.pyc", "*.pyo", "*.pyi"):
+        for path in target.rglob(pattern):
+            if path.is_file():
+                path.unlink()
 
 
 def install_deps(target: Path) -> None:
@@ -54,9 +71,7 @@ def install_deps(target: Path) -> None:
         ]
     )
     # The SLS SDK pulls elasticsearch, which the collector never imports.
-    unused = target / "elasticsearch"
-    if unused.exists():
-        shutil.rmtree(unused)
+    prune_unused(target)
     # oss2 may pull a newer cryptography wheel that needs GLIBC_2.33.
     run(
         [

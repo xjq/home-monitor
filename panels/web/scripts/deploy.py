@@ -158,10 +158,31 @@ def fc_client(ak: str, sk: str, region: str):
     return FcClient(tea_config(ak, sk, f"fcv3.{region}.aliyuncs.com"))
 
 
+def upload_code_to_oss(ak: str, sk: str, region: str, bucket: str, zip_path: Path, function_name: str) -> str:
+    import oss2
+
+    auth = oss2.Auth(ak, sk)
+    b = oss2.Bucket(auth, f"https://oss-{region}.aliyuncs.com", bucket, connect_timeout=60)
+    object_name = f"fc-packages/{function_name}.zip"
+    size = zip_path.stat().st_size
+    print(f"uploading {zip_path.name} ({size} bytes) to oss://{bucket}/{object_name}")
+    oss2.resumable_upload(
+        b,
+        object_name,
+        str(zip_path),
+        multipart_threshold=5 * 1024 * 1024,
+        part_size=2 * 1024 * 1024,
+        num_threads=2,
+    )
+    print(f"uploaded oss://{bucket}/{object_name}")
+    return object_name
+
+
 def upsert_function(
     client,
     name: str,
-    zip_path: Path,
+    oss_bucket: str,
+    oss_key: str,
     handler: str,
     role: str,
     env_vars: dict,
@@ -172,9 +193,8 @@ def upsert_function(
     from alibabacloud_tea_util import models as util_models
 
     runtime = util_models.RuntimeOptions(connect_timeout=30000, read_timeout=180000)
-    zip_b64 = base64.b64encode(zip_path.read_bytes()).decode("ascii")
-    code = fc_models.InputCodeLocation(zip_file=zip_b64)
-    print(f"uploading {zip_path.name} ({zip_path.stat().st_size} bytes) directly to FC {name}")
+    code = fc_models.InputCodeLocation(oss_bucket_name=oss_bucket, oss_object_name=oss_key)
+    print(f"deploying FC {name} from oss://{oss_bucket}/{oss_key}")
 
     exists = False
     try:
@@ -279,6 +299,7 @@ def main() -> None:
     shared_logstore = env("SLS_LOGSTORE", "home-monitor-metrics")
     power_logstore = env("POWER_SLS_LOGSTORE", shared_logstore)
     unicom_logstore = env("UNICOM_SLS_LOGSTORE", shared_logstore)
+    bucket = env("OSS_BUCKET", "home-monitor-secret")
     role_name = env("FC_ROLE_NAME", "home-monitor-fc")
     dashboard_name = env("FC_DASHBOARD", "home-monitor-web-panel")
 
@@ -290,6 +311,7 @@ def main() -> None:
     if not dashboard_zip.exists():
         raise SystemExit("请先运行 python3 scripts/package.py")
 
+    oss_key = upload_code_to_oss(ak, sk, region, bucket, dashboard_zip, dashboard_name)
     client = fc_client(ak, sk, region)
     token = env("DASHBOARD_TOKEN") or existing_dashboard_token(client, dashboard_name) or uuid.uuid4().hex
 
@@ -305,7 +327,8 @@ def main() -> None:
     upsert_function(
         client,
         dashboard_name,
-        dashboard_zip,
+        bucket,
+        oss_key,
         "dashboard_handler.handler",
         role_arn,
         env_vars,

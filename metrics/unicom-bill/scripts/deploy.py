@@ -228,10 +228,31 @@ def fc_client(ak: str, sk: str, region: str):
     return FcClient(tea_config(ak, sk, f"fcv3.{region}.aliyuncs.com"))
 
 
+def upload_code_to_oss(ak: str, sk: str, region: str, bucket: str, zip_path: Path, function_name: str) -> str:
+    import oss2
+
+    auth = oss2.Auth(ak, sk)
+    b = oss2.Bucket(auth, f"https://oss-{region}.aliyuncs.com", bucket, connect_timeout=60)
+    object_name = f"fc-packages/{function_name}.zip"
+    size = zip_path.stat().st_size
+    print(f"uploading {zip_path.name} ({size} bytes) to oss://{bucket}/{object_name}")
+    oss2.resumable_upload(
+        b,
+        object_name,
+        str(zip_path),
+        multipart_threshold=5 * 1024 * 1024,
+        part_size=2 * 1024 * 1024,
+        num_threads=2,
+    )
+    print(f"uploaded oss://{bucket}/{object_name}")
+    return object_name
+
+
 def upsert_function(
     client,
     name: str,
-    zip_path: Path,
+    oss_bucket: str,
+    oss_key: str,
     handler: str,
     role: str,
     env_vars: dict,
@@ -242,9 +263,8 @@ def upsert_function(
     from alibabacloud_tea_util import models as util_models
 
     runtime = util_models.RuntimeOptions(connect_timeout=30000, read_timeout=180000)
-    zip_b64 = base64.b64encode(zip_path.read_bytes()).decode("ascii")
-    code = fc_models.InputCodeLocation(zip_file=zip_b64)
-    print(f"uploading {zip_path.name} ({zip_path.stat().st_size} bytes) directly to FC {name}")
+    code = fc_models.InputCodeLocation(oss_bucket_name=oss_bucket, oss_object_name=oss_key)
+    print(f"deploying FC {name} from oss://{oss_bucket}/{oss_key}")
 
     exists = False
     try:
@@ -403,9 +423,10 @@ def main() -> None:
         "OSS_PREFIX": "unicom-state",
         "TZ": "Asia/Shanghai",
     }
+    oss_key = upload_code_to_oss(ak, sk, region, bucket, collector_zip, collector_name)
     client = fc_client(ak, sk, region)
     upsert_function(
-        client, collector_name, collector_zip, "collector_handler.handler", role_arn, env_vars, 180, 512
+        client, collector_name, bucket, oss_key, "collector_handler.handler", role_arn, env_vars, 180, 512
     )
     time.sleep(3)
     ensure_timer(client, collector_name)
