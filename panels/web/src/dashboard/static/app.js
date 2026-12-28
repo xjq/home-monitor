@@ -237,25 +237,6 @@ function buildBurndownChart({
   `;
 }
 
-const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-
-function parseIsoUtc(iso) {
-  if (!iso || iso.length < 10) return null;
-  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(Date.UTC(y, m - 1, d));
-}
-
-function cnDate(iso) {
-  const dt = parseIsoUtc(iso);
-  if (!dt) return null;
-  return {
-    md: `${dt.getUTCMonth() + 1}月${dt.getUTCDate()}日`,
-    week: WEEKDAYS[dt.getUTCDay()],
-    year: dt.getUTCFullYear(),
-  };
-}
-
 /**
  * Past 7 days usage bars with a dashed daily-average reference line.
  */
@@ -355,43 +336,31 @@ function renderPower(power) {
       const title = h.cons_no_tail ? `户号 ${h.cons_no_tail}` : h.household_name || "电表";
       const avgKwh = Number(forecast.avg_kwh || 0);
       const dailyCost = Number(forecast.daily_cost || 0);
-      const exhaust = cnDate(forecast.exhaust_date || "");
-
-      let heroDate;
-      let heroSub;
+      let daysHtml;
       if (exhausted) {
-        heroDate = `<span class="runout-date">已用尽</span>`;
-        heroSub = "请尽快充值";
-      } else if (exhaust && remain != null) {
-        const yearPrefix = remain > 300 ? `${exhaust.year}年` : "";
-        heroDate = `<span class="runout-date tabular">${esc(yearPrefix + exhaust.md)}</span><span class="runout-week">${esc(exhaust.week)}</span>`;
-        heroSub = `还剩 <b class="tabular">${esc(formatDays(remain).replace(" 天", ""))}</b> 天`;
+        daysHtml = `<span class="stat-big">已用尽</span>`;
+      } else if (remain != null) {
+        daysHtml = `<span class="stat-big tabular">${esc(formatDays(remain).replace(" 天", ""))}</span><span class="stat-unit">天</span>`;
       } else {
-        heroDate = `<span class="runout-date muted">暂无法预测</span>`;
-        heroSub = "缺少近期用电数据";
+        daysHtml = `<span class="stat-big muted">--</span>`;
       }
-
-      const meta = [
-        `余额 ${money(balance)}`,
-        dailyCost > 0 ? `约 ${money(dailyCost)}/天` : "",
-      ]
-        .filter(Boolean)
-        .map((t) => `<span>${esc(t)}</span>`)
-        .join("");
 
       return `
         <article class="household-card power-card ${tone}">
           <div class="power-card-top">
             <span class="meter-tag tabular">${ICONS.home}<span>${esc(title)}</span></span>
-            <span class="power-meta tabular">${meta}</span>
+            ${dailyCost > 0 ? `<span class="power-meta tabular">约 ${esc(money(dailyCost))}/天</span>` : ""}
           </div>
 
-          <div class="runout">
-            <div class="runout-main">
-              <span class="runout-label">预计余额用尽</span>
-              <span class="runout-line">${heroDate}</span>
+          <div class="power-stats">
+            <div class="stat stat-days">
+              <span class="stat-label">还可用</span>
+              <span class="stat-value">${daysHtml}</span>
             </div>
-            <div class="runout-days">${heroSub}</div>
+            <div class="stat stat-balance">
+              <span class="stat-label">余额</span>
+              <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
+            </div>
           </div>
 
           ${buildSevenDayBars({ days: forecast.days || [], avgKwh })}
