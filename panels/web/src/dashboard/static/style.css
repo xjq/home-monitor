@@ -269,83 +269,7 @@ body {
   box-shadow: 0 2px 6px rgba(28, 25, 23, 0.05), 0 18px 34px -18px rgba(28, 25, 23, 0.17);
 }
 
-/* Charts inside household card */
-.chart-panel {
-  background: var(--surface-subtle);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 13px 14px 10px;
-}
-
-.chart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.chart-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--text-secondary);
-}
-
-.chart-label svg {
-  width: 15px;
-  height: 15px;
-  color: var(--power);
-}
-
-.chart-label.blue svg {
-  color: var(--unicom);
-}
-
-.chart-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.chart-pill.ok {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-
-.chart-pill.warn {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.chart-pill.danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.chart-pill.neutral {
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-}
-
-/* SVG styling */
-.svg-chart {
-  width: 100%;
-  height: 156px;
-  display: block;
-}
-
-.grid-line {
-  stroke: rgba(28, 25, 23, 0.07);
-  stroke-width: 1;
-}
-
+/* Shared SVG axis & average line */
 .axis-line {
   stroke: var(--line-strong);
   stroke-width: 1;
@@ -354,27 +278,6 @@ body {
 .axis-tick {
   font-size: 10.5px;
   fill: var(--text-muted);
-}
-
-.axis-tick-end {
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.burndown-line {
-  fill: none;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.burndown-val {
-  font-size: 11.5px;
-  font-weight: 700;
-  paint-order: stroke;
-  stroke: var(--surface-subtle);
-  stroke-width: 4px;
-  stroke-linejoin: round;
 }
 
 .avg-line {
@@ -547,161 +450,198 @@ body {
   fill: var(--ok);
   font-weight: 700;
 }
-/* Unicom visual card */
-.unicom-grid {
-  display: grid;
-  grid-template-columns: 0.92fr 1.28fr 1.05fr;
-  gap: 16px;
-  align-items: stretch;
-}
-
-.donut-wrap {
+/* Unicom monthly pace card */
+.pace-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding-top: 2px;
-}
-
-.donut-svg {
-  width: 132px;
-  height: 132px;
-}
-
-.donut-track {
-  fill: none;
-  stroke: rgba(28, 25, 23, 0.08);
-  stroke-width: 12;
-}
-
-.donut-arc {
-  fill: none;
-  stroke-width: 12;
-  stroke-linecap: round;
-}
-
-.donut-center-val {
-  font-size: 19px;
-  font-weight: 750;
-  fill: var(--text);
-  letter-spacing: -0.02em;
-}
-
-.donut-center-lbl {
-  font-size: 10.5px;
-  fill: var(--text-muted);
-}
-
-.donut-legend {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 14px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.swatch {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  margin-right: 4px;
-  vertical-align: middle;
-}
-
-.bars-list {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  height: calc(100% - 28px);
-  padding: 6px 2px 4px;
-}
-
-.hbar-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.hbar-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12.5px;
-}
-
-.hbar-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-  color: var(--text);
-  min-width: 0;
-  white-space: nowrap;
+  position: relative;
   overflow: hidden;
-  text-overflow: ellipsis;
+  --tone: var(--unicom);
 }
 
-.hbar-name svg {
-  width: 14px;
-  height: 14px;
+.pace-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--tone);
+}
+
+.pace-card.warn { --tone: var(--warn); }
+.pace-card.danger { --tone: var(--danger); }
+
+.pace-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pace-labels-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pace-label-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+}
+
+.pace-label-main {
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pace-sub {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.pace-bal-label {
   flex-shrink: 0;
 }
 
-.hbar-val {
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--text);
+.pace-values-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.hbar-pct {
-  font-weight: 500;
-  color: var(--text-muted);
-  margin-left: 4px;
+.pace-remain-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pace-gauge {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.pace-ring-track {
+  fill: none;
+  stroke: rgba(28, 25, 23, 0.09);
+  stroke-width: 4.5;
+}
+
+.pace-ring-arc {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.pace-ring-tick {
+  stroke: var(--text-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.stat-pace .stat-big {
+  color: var(--tone);
+}
+
+.pace-chart-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+}
+
+.pace-yaxis {
+  height: 98px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 1px 0;
   font-size: 11.5px;
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
-.progress-track {
+.pace-chart-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pace-chart {
   width: 100%;
-  height: 9px;
-  border-radius: 999px;
-  background: rgba(28, 25, 23, 0.08);
-  overflow: hidden;
+  height: 98px;
+  display: block;
 }
 
-.progress-fill {
-  height: 100%;
-  border-radius: 999px;
+.pace-grid {
+  stroke: rgba(28, 25, 23, 0.07);
+  stroke-width: 1;
 }
 
-.progress-fill.blue {
-  background: linear-gradient(90deg, #3b82f6, #2563eb);
+.pace-ideal {
+  stroke: #93b4f6;
+  stroke-width: 1.6;
+  stroke-dasharray: 6 6;
 }
 
-.progress-fill.teal {
-  background: linear-gradient(90deg, #14b8a6, #0f766e);
+.pace-actual {
+  fill: none;
+  stroke: var(--unicom);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.progress-fill.amber {
-  background: linear-gradient(90deg, #f59e0b, #d97706);
+.pace-area-fast {
+  fill: rgba(217, 145, 86, 0.28);
 }
 
-.progress-fill.danger {
-  background: linear-gradient(90deg, #ef4444, #b91c1c);
+.pace-area-slow {
+  fill: rgba(37, 99, 235, 0.12);
 }
 
-.progress-fill.cyan {
-  background: linear-gradient(90deg, #38bdf8, #0284c7);
+.pace-axis-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
-@media (max-width: 960px) {
-  .unicom-grid {
-    grid-template-columns: 1fr;
-  }
+.pace-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pace-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pace-line-sample {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+}
+
+.pace-line-sample.actual {
+  border-top: 2.2px solid var(--unicom);
+}
+
+.pace-line-sample.ideal {
+  border-top: 1.8px dashed #93b4f6;
 }
 
 @media (max-width: 640px) {
@@ -721,5 +661,23 @@ body {
   .timeline-chart .tl-region,
   .timeline-chart .tl-avg-label {
     font-size: 14px;
+  }
+
+  .pace-gauge {
+    width: 32px;
+    height: 32px;
+  }
+
+  .pace-remain-val {
+    gap: 8px;
+  }
+
+  .pace-yaxis,
+  .pace-chart {
+    height: 82px;
+  }
+
+  .pace-yaxis {
+    font-size: 11px;
   }
 }
