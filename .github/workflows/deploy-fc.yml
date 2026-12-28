@@ -144,10 +144,11 @@ jobs:
           ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
           ALIYUN_REGION: ${{ vars.ALIYUN_REGION || 'cn-hangzhou' }}
           SLS_PROJECT: ${{ vars.SLS_PROJECT || 'home-monitor-xjq' }}
-          SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || 'home-monitor-electric' }}
+          SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
           OSS_BUCKET: ${{ vars.OSS_BUCKET || 'home-monitor-secret' }}
           FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
           FC_COLLECTOR: ${{ vars.FC_POWER_COLLECTOR || 'home-power-collector' }}
+          SKIP_ENSURE_ROLE: ${{ vars.SKIP_ENSURE_ROLE || '0' }}
           SKIP_INVOKE: ${{ github.event_name == 'workflow_dispatch' && inputs.invoke_collectors && '0' || '1' }}
         run: python3 scripts/deploy.py
 
@@ -184,10 +185,11 @@ jobs:
           ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
           ALIYUN_REGION: ${{ vars.ALIYUN_REGION || 'cn-hangzhou' }}
           SLS_PROJECT: ${{ vars.SLS_PROJECT || 'home-monitor-xjq' }}
-          SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || 'home-monitor-unicom' }}
+          SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
           OSS_BUCKET: ${{ vars.OSS_BUCKET || 'home-monitor-secret' }}
           FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
           FC_COLLECTOR: ${{ vars.FC_UNICOM_COLLECTOR || 'unicom-bill-collector' }}
+          SKIP_ENSURE_ROLE: ${{ vars.SKIP_ENSURE_ROLE || '0' }}
           SKIP_INVOKE: ${{ github.event_name == 'workflow_dispatch' && inputs.invoke_collectors && '0' || '1' }}
         run: python3 scripts/deploy.py
 
@@ -225,8 +227,10 @@ jobs:
           DASHBOARD_TOKEN: ${{ secrets.DASHBOARD_TOKEN }}
           ALIYUN_REGION: ${{ vars.ALIYUN_REGION || 'cn-hangzhou' }}
           SLS_PROJECT: ${{ vars.SLS_PROJECT || 'home-monitor-xjq' }}
-          POWER_SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || 'home-monitor-electric' }}
-          UNICOM_SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || 'home-monitor-unicom' }}
+          SLS_LOGSTORE: ${{ vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
+          POWER_SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
+          UNICOM_SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
           FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
           FC_DASHBOARD: ${{ vars.FC_WEB_PANEL || 'home-monitor-web-panel' }}
+          SKIP_ENSURE_ROLE: ${{ vars.SKIP_ENSURE_ROLE || '0' }}
         run: python3 scripts/deploy.py
