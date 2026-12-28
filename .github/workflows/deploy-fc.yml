@@ -227,7 +227,6 @@ jobs:
           SLS_PROJECT: ${{ vars.SLS_PROJECT || 'home-monitor-xjq' }}
           POWER_SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || 'home-monitor-electric' }}
           UNICOM_SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || 'home-monitor-unicom' }}
-          OSS_BUCKET: ${{ vars.OSS_BUCKET || 'home-monitor-secret' }}
           FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
           FC_DASHBOARD: ${{ vars.FC_WEB_PANEL || 'home-monitor-web-panel' }}
         run: python3 scripts/deploy.py

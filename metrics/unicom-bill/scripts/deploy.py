@@ -2,6 +2,7 @@
 """Create SLS / OSS / FC resources and deploy the unicom-bill collector and dashboard."""
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sys
@@ -189,17 +190,6 @@ def fc_client(ak: str, sk: str, region: str):
     return FcClient(tea_config(ak, sk, f"fcv3.{region}.aliyuncs.com"))
 
 
-def upload_code(ak: str, sk: str, region: str, bucket: str, zip_path: Path) -> str:
-    import oss2
-
-    key = f"fc-code/{zip_path.name}"
-    auth = oss2.Auth(ak, sk)
-    oss_bucket = oss2.Bucket(auth, f"https://oss-{region}.aliyuncs.com", bucket)
-    oss_bucket.put_object_from_file(key, str(zip_path))
-    print(f"uploaded {zip_path.name} to oss://{bucket}/{key}")
-    return key
-
-
 def upsert_function(
     client,
     name: str,
@@ -209,30 +199,23 @@ def upsert_function(
     env_vars: dict,
     timeout: int,
     memory: int,
-    bucket: str,
-    object_key: str,
 ) -> None:
     from alibabacloud_fc20230330 import models as fc_models
     from alibabacloud_tea_util import models as util_models
 
-    runtime = util_models.RuntimeOptions()
-    code = fc_models.InputCodeLocation(oss_bucket_name=bucket, oss_object_name=object_key)
-    body_kwargs = dict(
-        function_name=name,
-        runtime="python3.12",
-        handler=handler,
-        timeout=timeout,
-        memory_size=memory,
-        cpu=0.5,
-        disk_size=512,
-        role=role,
-        internet_access=True,
-        environment_variables=env_vars,
-        code=code,
-        description="unicom bill monitor",
-    )
+    runtime = util_models.RuntimeOptions(connect_timeout=30000, read_timeout=180000)
+    zip_b64 = base64.b64encode(zip_path.read_bytes()).decode("ascii")
+    code = fc_models.InputCodeLocation(zip_file=zip_b64)
+    print(f"uploading {zip_path.name} ({zip_path.stat().st_size} bytes) directly to FC {name}")
+
+    exists = False
     try:
         client.get_function_with_options(name, fc_models.GetFunctionRequest(), {}, runtime)
+        exists = True
+    except Exception:
+        exists = False
+
+    if exists:
         update = fc_models.UpdateFunctionInput(
             runtime="python3.12",
             handler=handler,
@@ -247,12 +230,22 @@ def upsert_function(
         )
         client.update_function_with_options(name, fc_models.UpdateFunctionRequest(body=update), {}, runtime)
         print(f"updated function {name}")
-    except Exception:
-        client.create_function_with_options(
-            fc_models.CreateFunctionRequest(body=fc_models.CreateFunctionInput(**body_kwargs)),
-            {},
-            runtime,
+    else:
+        create = fc_models.CreateFunctionInput(
+            function_name=name,
+            runtime="python3.12",
+            handler=handler,
+            timeout=timeout,
+            memory_size=memory,
+            cpu=0.5,
+            disk_size=512,
+            role=role,
+            internet_access=True,
+            environment_variables=env_vars,
+            code=code,
+            description="unicom bill monitor",
         )
+        client.create_function_with_options(fc_models.CreateFunctionRequest(body=create), {}, runtime)
         print(f"created function {name}")
 
 
@@ -372,10 +365,9 @@ def main() -> None:
         "OSS_PREFIX": "unicom-state",
         "TZ": "Asia/Shanghai",
     }
-    collector_key = upload_code(ak, sk, region, bucket, collector_zip)
     client = fc_client(ak, sk, region)
     upsert_function(
-        client, collector_name, collector_zip, "collector_handler.handler", role_arn, env_vars, 180, 512, bucket, collector_key
+        client, collector_name, collector_zip, "collector_handler.handler", role_arn, env_vars, 180, 512
     )
     time.sleep(3)
     ensure_timer(client, collector_name)

@@ -1,5 +1,4 @@
 -r requirements.txt
-oss2>=2.18.0
 pytest>=8.0.0
 alibabacloud_fc20230330>=4.0.0
 alibabacloud_sts20150401>=1.1.4
