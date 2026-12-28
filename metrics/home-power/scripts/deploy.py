@@ -354,8 +354,6 @@ def main() -> None:
     bucket = env("OSS_BUCKET", "home-monitor-secret")
     role_name = env("FC_ROLE_NAME", "home-monitor-fc")
     collector_name = env("FC_COLLECTOR", "home-power-collector")
-    dashboard_name = env("FC_DASHBOARD", "home-power-dashboard")
-    token = env("DASHBOARD_TOKEN") or uuid.uuid4().hex
 
     print(f"account={account_id} region={region}")
     ensure_sls(ak, sk, region, project, logstore)
@@ -363,8 +361,7 @@ def main() -> None:
     role_arn = ensure_role(ak, sk, role_name, project, logstore, bucket, region, account_id)
 
     collector_zip = ROOT / "dist" / "collector.zip"
-    dashboard_zip = ROOT / "dist" / "dashboard.zip"
-    if not collector_zip.exists() or not dashboard_zip.exists():
+    if not collector_zip.exists():
         raise SystemExit("请先运行 python scripts/package.py")
 
     env_vars = {
@@ -375,20 +372,14 @@ def main() -> None:
         "OSS_PREFIX": "sgcc-state",
         "SGCC_POWER_BIN": "/code/bin/sgcc-power",
         "TZ": "Asia/Shanghai",
-        "DASHBOARD_TOKEN": token,
     }
     collector_key = upload_code(ak, sk, region, bucket, collector_zip)
-    dashboard_key = upload_code(ak, sk, region, bucket, dashboard_zip)
     client = fc_client(ak, sk, region)
     upsert_function(
         client, collector_name, collector_zip, "collector_handler.handler", role_arn, env_vars, 180, 512, bucket, collector_key
     )
-    upsert_function(
-        client, dashboard_name, dashboard_zip, "dashboard_handler.handler", role_arn, env_vars, 120, 512, bucket, dashboard_key
-    )
     time.sleep(3)
     ensure_timer(client, collector_name)
-    url = ensure_http(client, dashboard_name)
     invoke_collector(client, collector_name)
 
     out = {
@@ -398,13 +389,9 @@ def main() -> None:
         "sls_logstore": logstore,
         "oss_bucket": bucket,
         "collector": collector_name,
-        "dashboard": dashboard_name,
-        "dashboard_url": f"{url}?token={token}" if url else "",
-        "dashboard_token": token,
     }
     Path("/tmp/home-monitor-deploy.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({k: v for k, v in out.items() if k != "dashboard_token"}, ensure_ascii=False, indent=2))
-    print("dashboard token saved in /tmp/home-monitor-deploy.json")
+    print(json.dumps(out, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

@@ -7,7 +7,6 @@ from unicom_monitor.mapping import (
     sanitize_error,
     snapshot_from_payloads,
 )
-from unicom_monitor.panel import build_panel
 from unicom_monitor.sls import MemoryLogStore
 
 BEIJING = timezone(timedelta(hours=8))
@@ -85,30 +84,31 @@ def test_forecast_uses_month_to_date_average() -> None:
     assert forecast["remain_days"] == 2.2
 
 
-def test_panel_reads_latest_snapshot() -> None:
+def test_memory_store_roundtrip() -> None:
     snapshot = snapshot_from_payloads(phone="18600008046", balance=SAMPLE_BALANCE, usage=SAMPLE_USAGE)
     store = MemoryLogStore()
-    records, counts = records_from_snapshot(snapshot, datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING))
+    collected_at = datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING)
+    records, counts = records_from_snapshot(snapshot, collected_at)
     store.put(records)
     from unicom_monitor.mapping import fetch_log_record
 
+    now = int(collected_at.timestamp())
     store.put(
         [
             fetch_log_record(
                 run_id="t1",
                 status="success",
                 stage="done",
-                ingested_at=int(datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING).timestamp()),
+                ingested_at=now,
                 snapshot=snapshot,
                 **counts,
             )
         ]
     )
-    panel = build_panel(store, now=int(datetime(2026, 12, 28, 4, 0, tzinfo=BEIJING).timestamp()))
-    assert panel["balance_yuan"] == 284.80
-    assert panel["general_remain_gb"] == 7.66
-    assert panel["fetch"]["status"] == "success"
-    assert len(panel["packs"]) == 2
+    balances = store.query("event_type: balance", now - 3600, now + 60)
+    packs = store.query("event_type: resource_pack", now - 3600, now + 60)
+    assert balances[0]["balance_yuan"] == 284.80
+    assert len(packs) == 2
 
 
 def test_sanitize_and_classify() -> None:

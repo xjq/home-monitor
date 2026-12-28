@@ -95,8 +95,6 @@ def package(name: str, handler_file: str) -> Path:
     install_deps(work)
     copy_tree(SRC / "home_monitor", work / "home_monitor")
     shutil.copy2(SRC / handler_file, work / handler_file)
-    if name == "dashboard":
-        copy_tree(SRC / "dashboard", work / "dashboard")
     binary = build_binary()
     bin_dir = work / "bin"
     bin_dir.mkdir(exist_ok=True)
@@ -111,7 +109,6 @@ def package(name: str, handler_file: str) -> Path:
 def main() -> None:
     DIST.mkdir(exist_ok=True)
     package("collector", "collector_handler.py")
-    package("dashboard", "dashboard_handler.py")
 
 
 if __name__ == "__main__":
