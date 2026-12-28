@@ -498,31 +498,39 @@ body {
   fill: var(--text-muted);
 }
 
-
-
 .tl-avg-label {
   font-size: 11px;
   font-weight: 600;
   fill: var(--ok);
 }
 
+.tl-avg-label.is-active {
+  fill: var(--text);
+}
+
 .tl-bar {
-  fill: #a8bfb9;
-  transition: fill 160ms ease;
+  fill: #2aa198;
+  transition: fill 140ms ease, opacity 140ms ease;
+}
+
+.tl-bar.is-peak {
+  fill: #0f766e;
 }
 
 .tl-bar.is-zero {
   fill: rgba(28, 25, 23, 0.14);
 }
 
-.bar-group:hover .tl-avg-label {
-  font-size: 11px;
-  font-weight: 600;
-  fill: var(--ok);
+.bar-group {
+  cursor: default;
 }
 
-.tl-bar {
-  fill: var(--power);
+.bar-group:hover .tl-bar {
+  fill: #0f766e;
+}
+
+.bar-group:hover .tl-bar.is-zero {
+  fill: rgba(28, 25, 23, 0.34);
 }
 
 .tl-bar-val {
@@ -535,11 +543,10 @@ body {
   stroke-linejoin: round;
 }
 
-
-
-
-
-
+.tl-bar-val.is-peak {
+  fill: var(--ok);
+  font-weight: 700;
+}
 /* Unicom visual card */
 .unicom-grid {
   display: grid;
