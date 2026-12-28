@@ -18,7 +18,7 @@
 | 地域（`ALIYUN_REGION`） | `cn-hangzhou` | 所有组件同地域部署 |
 | SLS Project（`SLS_PROJECT`） | `home-monitor-xjq` | 所有 metric 共用 |
 | SLS Logstore（`SLS_LOGSTORE`） | `home-monitor-metrics` | 1 个 Shard，避免多 Logstore 产生额外活跃 Shard 租用费 |
-| OSS Bucket（`OSS_BUCKET`） | `home-monitor-secret` | 保存各 metric 登录态，按前缀隔离 |
+| OSS Bucket（`OSS_BUCKET`） | `home-monitor-secret` | 保存各 metric 登录态及部署代码包，按前缀隔离 |
 | FC RAM 角色（`FC_ROLE_NAME`） | `home-monitor-fc` | 共用执行角色 |
 
 ### 2. 共用 SLS 存储规范
@@ -40,12 +40,12 @@
 
 ### 4. 共用打包与自动部署
 
-- 打包时固定 `cryptography==42.0.8` 的 `manylinux2014` wheel，避免 FC 因 glibc 版本导致 `oss2` 导入失败。
-- 代码 PR 合并到 `main` 后，由 [.github/workflows/deploy-fc.yml](.github/workflows/deploy-fc.yml) 按变更目录（忽略纯 `*.md` 改动）自动测试、打包并部署对应组件到阿里云 FC；也支持在 GitHub Actions 页面通过 `workflow_dispatch` 手动选择目标组件部署。
+- 打包时固定 `cryptography==42.0.8` 的 `manylinux2014` wheel，避免 FC 因 glibc 版本导致 `oss2` 导入失败；部署时通过 OSS（`fc-packages/<函数名>.zip`）上传代码包再更新 FC。
+- 每个 metric / panel 维护各自独立的部署脚本（`scripts/deploy.py`）和独立的 GitHub Actions 工作流（`.github/workflows/deploy-<组件>.yml`），仅在对应目录的代码变更合并到 `main` 时（忽略纯 `*.md` 改动）触发单节点自动测试、打包与部署，不触发全量部署；也支持在 Actions 页面按组件单独 `workflow_dispatch` 手动触发。
 - GitHub Actions 共用配置（`Settings → Secrets and variables → Actions`）：
   - **Secrets（必填）**：`ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET`
   - **Variables（可选，均有默认值）**：`ALIYUN_REGION`、`SLS_PROJECT`、`SLS_LOGSTORE`、`OSS_BUCKET`、`FC_ROLE_NAME`、`SKIP_ENSURE_ROLE`
-- 各组件专属的 FC 函数名、构建步骤、环境变量与手动部署命令见各自目录下的 `AGENTS.md`。
+- 各组件专属的独立工作流、FC 函数名、构建步骤、环境变量与手动部署命令见各自目录下的 `AGENTS.md`。
 
 ## 模块索引
 

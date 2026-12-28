@@ -35,14 +35,14 @@ python3 scripts/local_dashboard.py
 
 | 项目 | 值 |
 |---|---|
-| FC 函数名 | `home-monitor-web-panel`（手动部署可用 `FC_DASHBOARD` 覆盖） |
-| 权限范围 | 仅申请对应 SLS Logstore 只读权限，不读写 OSS |
+| FC 函数名 | `home-monitor-web-panel`（手动部署可用 `FC_DASHBOARD` 覆盖，配置 `0.25 vCPU / 256 MB`） |
+| 权限范围 | 运行时仅申请共用 SLS Logstore `home-monitor-metrics` 只读权限，不读写 OSS；部署期通过 OSS 上传代码包 |
 | 访问方式 | 已备案自定义域名（避免 FC 默认 `*.fcapp.run` 域名在浏览器里触发下载）；带访问口令 |
 
 ### 自动部署（GitHub Actions）
 
-- 变更 `panels/web/**`（忽略 `*.md`）的 PR 合并到 `main` 后，自动触发 `deploy-web-panel` job。
-- 也可以在 GitHub Actions 页面手动触发 `workflow_dispatch`，选择 `target: web-panel`。
+- 独立工作流位于 [.github/workflows/deploy-web-panel.yml](../../.github/workflows/deploy-web-panel.yml)：仅在 `panels/web/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不影响其他组件。
+- 也可以在 GitHub Actions 页面选择 `Deploy Unified Web Panel` 手动触发 `workflow_dispatch`。
 - 构建依赖：Python 3.12。
 - 专属配置（共用配置见根目录 [AGENTS.md](../../AGENTS.md#4-共用打包与自动部署)）：
   - **Secret（可选）**：`DASHBOARD_TOKEN`（网页看板访问口令；未设置时会保留已有 FC 函数中的口令，不在更新时重置）

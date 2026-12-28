@@ -37,8 +37,8 @@ PYTHONPATH=src pytest
 
 ### 自动部署（GitHub Actions）
 
-- 变更 `metrics/unicom-bill/**`（忽略 `*.md`）的 PR 合并到 `main` 后，自动触发 `deploy-unicom-bill` job。
-- 也可以在 GitHub Actions 页面手动触发 `workflow_dispatch`，选择 `target: unicom-bill`（可选勾选 `invoke_collectors` 部署后立即取数）。
+- 独立工作流位于 [.github/workflows/deploy-unicom-bill.yml](../../.github/workflows/deploy-unicom-bill.yml)：仅在 `metrics/unicom-bill/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不影响其他组件。
+- 也可以在 GitHub Actions 页面选择 `Deploy unicom-bill Collector` 手动触发 `workflow_dispatch`（可选勾选 `invoke_collector` 部署后立即取数）。
 - 构建依赖：Python 3.12。
 - 专属可选 Variables（共用配置见根目录 [AGENTS.md](../../AGENTS.md#4-共用打包与自动部署)）：
   - `FC_UNICOM_COLLECTOR`（默认 `unicom-bill-collector`）
@@ -46,7 +46,7 @@ PYTHONPATH=src pytest
 
 ### 手动部署
 
-需要已开通 SLS、OSS、FC，并准备 RAM 用户 AccessKey：
+需要已开通 SLS、OSS、FC，并准备 RAM 用户 AccessKey（`scripts/deploy.py` 会将打包产物分片上传至 `oss://<OSS_BUCKET>/fc-packages/<FC_COLLECTOR>.zip`）：
 
 ```bash
 cd metrics/unicom-bill

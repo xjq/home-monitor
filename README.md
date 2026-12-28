@@ -62,9 +62,12 @@ python3 scripts/login.py
 
 ## 四、代码变更与部署
 
-- **修改代码**：提交 PR，合并到 `main` 后，GitHub Actions（[.github/workflows/deploy-fc.yml](.github/workflows/deploy-fc.yml)）会自动测试、打包并部署发生变更的组件。
+- **修改代码**：提交 PR，合并到 `main` 后，仅触发发生代码变更的组件对应的独立工作流（不触发全量部署）：
+  - 家庭电量采集：[.github/workflows/deploy-home-power.yml](.github/workflows/deploy-home-power.yml)
+  - 联通话费和流量采集：[.github/workflows/deploy-unicom-bill.yml](.github/workflows/deploy-unicom-bill.yml)
+  - 网页聚合看板：[.github/workflows/deploy-web-panel.yml](.github/workflows/deploy-web-panel.yml)
 - **修改文档**（`*.md`）：可直接推送到 `main`，不会触发 FC 部署。
-- **手动触发部署**：打开 GitHub → `Actions` → `Deploy to Aliyun FC` → `Run workflow`，选择要部署的组件（`all` / `home-power` / `unicom-bill` / `web-panel`）；如需部署后立刻采一次数据，勾选“部署采集函数后立即触发一次取数”。
+- **手动触发部署**：打开 GitHub → `Actions`，选择对应组件的工作流 → `Run workflow`；采集组件如需部署后立刻采一次数据，勾选“部署后立即触发一次取数”。
 
 ## 五、目录与详细说明
 
