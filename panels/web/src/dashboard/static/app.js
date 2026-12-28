@@ -1,10 +1,5 @@
 const REFRESH_MS = 60 * 60 * 1000;
 
-const ICONS = {
-  warn: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5L2.8 19.5h18.4L12 3.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 9.5v4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1" fill="currentColor"/></svg>`,
-  home: `<svg viewBox="0 0 24 24" fill="none"><path d="M3.5 10.8L12 4l8.5 6.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.5v9a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 18.5v-9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-};
-
 function esc(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -47,14 +42,14 @@ function formatDays(remainDays) {
 
 function renderSync(powerFetch, unicomFetch) {
   const specs = [
-    { label: "电量", info: powerFetch },
-    { label: "联通", info: unicomFetch },
+    { key: "power", label: "电量", okTone: "ok", info: powerFetch },
+    { key: "unicom", label: "联通", okTone: "cyan", info: unicomFetch },
   ];
   const errors = [];
 
-  document.getElementById("sync-strip").innerHTML = specs
-    .map(({ label, info }) => {
-      let tone = "ok";
+  const itemsHtml = specs
+    .map(({ key, label, okTone, info }) => {
+      let tone = okTone;
       let timeText = "";
       if (!info) {
         tone = "warn";
@@ -74,14 +69,16 @@ function renderSync(powerFetch, unicomFetch) {
         timeText = shortTime(info.time);
       }
       return `
-        <span class="sync-chip ${tone}">
-          <span class="sync-dot" aria-hidden="true"></span>
-          <span>${esc(label)}</span>
-          ${timeText ? `<span class="sync-time tabular">${esc(timeText)}</span>` : ""}
+        <span class="sync-item ${tone}">
+          <span class="sync-dot" aria-hidden="true">●</span>
+          <span>${esc(key)}</span>
+          ${timeText ? `<span class="sync-val">${esc(timeText)}</span>` : ""}
         </span>
       `;
     })
     .join("");
+
+  document.getElementById("sync-strip").innerHTML = `${itemsHtml}<span class="sync-item"><span>refresh</span><span class="sync-val">60m</span></span>`;
 
   const errBox = document.getElementById("error-strip");
   if (!errors.length) {
@@ -90,41 +87,58 @@ function renderSync(powerFetch, unicomFetch) {
   } else {
     errBox.hidden = false;
     errBox.innerHTML = errors
-      .map((e) => `<span class="error-pill ${e.tone}">${ICONS.warn}<span>${esc(e.text)}</span></span>`)
+      .map((e) => `<span class="error-pill ${e.tone}">[!] ${esc(e.text)}</span>`)
       .join("");
   }
 }
 
+function buildSegMeter(pct, colorCls, markerPct = null) {
+  const total = 20;
+  const clamped = pct == null ? 0 : Math.max(0, Math.min(100, Number(pct)));
+  const filled = Math.round((clamped / 100) * total);
+  let segs = "";
+  for (let i = 0; i < total; i += 1) {
+    segs += `<span class="seg${i < filled ? ` ${colorCls}` : ""}"></span>`;
+  }
+  let marker = "";
+  if (markerPct != null) {
+    const ideal = Math.max(0, Math.min(100, Number(markerPct)));
+    marker = `<span class="seg-marker" style="left:${ideal.toFixed(1)}%" title="理想余量 ${ideal.toFixed(1)}%"></span>`;
+  }
+  return `<div class="seg-meter" aria-hidden="true">${segs}${marker}</div>`;
+}
+
 /**
- * Daily usage bar chart (defaults to 30 days) with dashed average line,
- * peak value label, sparse date ticks, and per-day hover readout.
+ * Daily usage bar chart (defaults to 30 days) in btop thermal-gradient TUI style,
+ * with dashed average line, peak value label, sparse date ticks, and hover readout.
  */
-function buildUsageBars({ days, avgKwh, windowDays = 30 }) {
+function buildUsageBars({ days, avgKwh, windowDays = 30, gradId = "p0" }) {
   const width = 460;
-  const height = 168;
-  const padTop = 34;
-  const padBottom = 26;
+  const height = 148;
+  const padTop = 20;
+  const padBottom = 24;
   const padLeft = 4;
   const padRight = 4;
   const plotH = height - padTop - padBottom;
   const plotW = width - padLeft - padRight;
   const baseY = padTop + plotH;
+  const midY = padTop + plotH / 2;
   const avg = Number(avgKwh || 0);
   const spanDays = (days && days.length) || windowDays;
-  const defaultReadout = avg > 0 ? `日均 ${avg.toFixed(1)}` : "";
-
-  const header = `
-    <text class="tl-region" x="${padLeft}" y="14">近 ${spanDays} 日用电 · kWh</text>
-    <text class="tl-avg-label tabular" x="${width - padRight}" y="14" text-anchor="end" data-default="${esc(defaultReadout)}">${esc(defaultReadout)}</text>
-  `;
+  const defaultReadout = avg > 0 ? `AVG ${avg.toFixed(1)} kWh` : "";
 
   if (!days || !days.length) {
     return `
-      <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 ${spanDays} 日用电">
-        ${header}
-        <line class="axis-line" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
-        <text class="axis-tick" x="${width / 2}" y="${baseY - plotH / 2}" text-anchor="middle">暂无用电数据</text>
-      </svg>
+      <div class="tui-plot">
+        <div class="plot-head tabular">
+          <span class="plot-title">${spanDays}d usage · kWh</span>
+          <span class="plot-readout" data-default="">--</span>
+        </div>
+        <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 ${spanDays} 日用电">
+          <line class="t-axis" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
+          <text class="t-tick" x="${width / 2}" y="${baseY - plotH / 2}" text-anchor="middle">暂无用电数据</text>
+        </svg>
+      </div>
     `;
   }
 
@@ -134,8 +148,7 @@ function buildUsageBars({ days, avgKwh, windowDays = 30 }) {
   const maxVal = Math.max(peakVal, avg, 1) * 1.18;
   const slotW = plotW / days.length;
   const dense = days.length > 10;
-  const barW = dense ? Math.max(4, Math.min(14, slotW * 0.64)) : Math.min(30, slotW * 0.5);
-  const barRx = dense ? 2.5 : 5;
+  const barW = dense ? Math.max(4, Math.min(12, slotW * 0.65)) : Math.min(28, slotW * 0.52);
 
   const tickSet = new Set();
   if (dense) {
@@ -177,24 +190,24 @@ function buildUsageBars({ days, avgKwh, windowDays = 30 }) {
         }
         const anchor = dense && idx === 0 ? "start" : dense && idx === days.length - 1 ? "end" : "middle";
         const tx = dense && idx === 0 ? padLeft : dense && idx === days.length - 1 ? width - padRight : cx;
-        tickSvg = `<text class="axis-tick tabular" x="${tx.toFixed(1)}" y="${height - 8}" text-anchor="${anchor}">${esc(label)}</text>`;
+        tickSvg = `<text class="t-tick tabular" x="${tx.toFixed(1)}" y="${height - 5}" text-anchor="${anchor}">${esc(label)}</text>`;
       }
 
       let valSvg = "";
       if (!dense) {
-        valSvg = `<text class="tl-bar-val tabular" x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle">${isZero ? "0" : val.toFixed(1)}</text>`;
+        valSvg = `<text class="t-bar-val${isPeak ? " is-peak" : ""} tabular" x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle">${isZero ? "0" : val.toFixed(1)}</text>`;
       } else if (isPeak) {
         const anchor = idx <= 1 ? "start" : idx >= days.length - 2 ? "end" : "middle";
         const vx = idx <= 1 ? padLeft : idx >= days.length - 2 ? width - padRight : cx;
-        valSvg = `<text class="tl-bar-val is-peak tabular" x="${vx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="${anchor}">${val.toFixed(1)}</text>`;
+        valSvg = `<text class="t-bar-val is-peak tabular" x="${vx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="${anchor}">${val.toFixed(1)}</text>`;
       }
 
-      const barClass = isZero ? "tl-bar is-zero" : isPeak && dense ? "tl-bar is-peak" : "tl-bar";
+      const barAttr = isZero ? `class="t-bar-zero"` : `class="t-bar" fill="url(#therm-${esc(gradId)})"`;
       return `
         <g class="bar-group" data-date="${esc(fmtTick(day.date))}" data-kwh="${val.toFixed(1)}">
           <title>${esc(day.date)}：${val.toFixed(2)} kWh</title>
-          <rect class="tl-hit" x="${slotX.toFixed(1)}" y="${padTop - 8}" width="${slotW.toFixed(1)}" height="${plotH + 8}" fill="transparent" />
-          <rect class="${barClass}" x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="${isZero ? 1 : barRx}" />
+          <rect x="${slotX.toFixed(1)}" y="${padTop - 8}" width="${slotW.toFixed(1)}" height="${plotH + 8}" fill="transparent" />
+          <rect ${barAttr} x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="1" />
           ${valSvg}
           ${tickSvg}
         </g>
@@ -204,23 +217,38 @@ function buildUsageBars({ days, avgKwh, windowDays = 30 }) {
 
   const avgLine =
     avg > 0
-      ? `<line class="avg-line" x1="${padLeft}" y1="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" x2="${width - padRight}" y2="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" />`
+      ? `<line class="t-avg" x1="${padLeft}" y1="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" x2="${width - padRight}" y2="${(baseY - (avg / maxVal) * plotH).toFixed(1)}" />`
       : "";
 
   return `
-    <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 ${spanDays} 日用电">
-      ${header}
-      <line class="axis-line" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
-      ${avgLine}
-      ${bars}
-    </svg>
+    <div class="tui-plot">
+      <div class="plot-head tabular">
+        <span class="plot-title">${spanDays}d usage · kWh</span>
+        <span class="plot-readout" data-default="${esc(defaultReadout)}">${esc(defaultReadout)}</span>
+      </div>
+      <svg class="timeline-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 ${spanDays} 日用电">
+        <defs>
+          <linearGradient id="therm-${esc(gradId)}" x1="0" y1="${baseY}" x2="0" y2="${padTop}" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#22c55e" stop-opacity="0.72" />
+            <stop offset="55%" stop-color="#2dd4bf" stop-opacity="0.9" />
+            <stop offset="100%" stop-color="#facc15" />
+          </linearGradient>
+        </defs>
+        <line class="t-grid" x1="${padLeft}" y1="${padTop}" x2="${width - padRight}" y2="${padTop}" />
+        <line class="t-grid" x1="${padLeft}" y1="${midY}" x2="${width - padRight}" y2="${midY}" />
+        <line class="t-axis" x1="${padLeft}" y1="${baseY}" x2="${width - padRight}" y2="${baseY}" />
+        ${avgLine}
+        ${bars}
+      </svg>
+    </div>
   `;
 }
 
 function bindChartHover(container) {
-  container.querySelectorAll(".timeline-chart").forEach((svg) => {
-    const readout = svg.querySelector(".tl-avg-label");
-    if (!readout) return;
+  container.querySelectorAll(".tui-plot").forEach((plot) => {
+    const readout = plot.querySelector(".plot-readout");
+    const svg = plot.querySelector(".timeline-chart");
+    if (!readout || !svg) return;
     const def = readout.dataset.default || "";
     svg.addEventListener("pointerover", (ev) => {
       const g = ev.target.closest(".bar-group");
@@ -247,44 +275,46 @@ function renderPower(power) {
   const grid = document.getElementById("households-grid");
 
   if (!households.length) {
-    grid.innerHTML = `<div class="empty-card">暂无电费数据</div>`;
-    return;
+    grid.innerHTML = `<div class="tui-box empty-card">暂无电费数据</div>`;
+    return 0;
   }
 
   grid.innerHTML = households
-    .map((h) => {
+    .map((h, i) => {
       const forecast = h.forecast || {};
       const balance = Number(h.balance_yuan || 0);
       const remain = forecast.remain_days;
       const exhausted = balance <= 0;
       const tone = exhausted ? "danger" : powerTone(remain);
-      const title = h.cons_no_tail ? `户号 ${h.cons_no_tail}` : h.household_name || "电表";
+      const tail = h.cons_no_tail || h.household_name || "meter";
       const avgKwh = Number(forecast.avg_kwh || 0);
       const dailyCost = Number(forecast.daily_cost || 0);
+      const meterCls = tone === "danger" ? "on-danger" : tone === "warn" ? "on-warn" : tone === "ok" ? "on-ok" : "on-neutral";
+      const runwayPct = exhausted ? 0 : remain != null ? Math.min(100, (remain / 30) * 100) : 0;
+
       let daysHtml;
       if (exhausted) {
-        daysHtml = `<span class="stat-big">已用尽</span>`;
+        daysHtml = `<span class="kpi-big accent">已用尽</span>`;
       } else if (remain != null) {
-        daysHtml = `<span class="stat-big tabular">${esc(formatDays(remain).replace(" 天", ""))}</span><span class="stat-unit">天</span>`;
+        daysHtml = `<span class="kpi-big accent tabular">${esc(formatDays(remain).replace(" 天", ""))}</span><span class="kpi-unit">天</span>`;
       } else {
-        daysHtml = `<span class="stat-big muted">--</span>`;
+        daysHtml = `<span class="kpi-big muted">--</span>`;
       }
 
       return `
-        <article class="household-card power-card ${tone}">
-          <div class="power-card-top">
-            <span class="meter-tag tabular">${ICONS.home}<span>${esc(title)}</span></span>
-            ${dailyCost > 0 ? `<span class="power-meta tabular">约 ${esc(money(dailyCost))}/天</span>` : ""}
-          </div>
+        <article class="tui-box ${tone}">
+          <span class="tui-title-left"><span class="tui-bracket">[</span><span class="tui-idx">${i + 1}</span>power · ${esc(tail)}<span class="tui-bracket">]</span></span>
+          ${dailyCost > 0 ? `<span class="tui-title-right tabular"><span class="tui-bracket">[</span>约 ${esc(money(dailyCost))}/d<span class="tui-bracket">]</span></span>` : ""}
 
-          <div class="power-stats">
-            <div class="stat stat-days">
-              <span class="stat-label">还可用</span>
-              <span class="stat-value">${daysHtml}</span>
+          <div class="kpi-row">
+            <div class="kpi-block">
+              <span class="kpi-label">还可用</span>
+              <div class="kpi-num-row">${daysHtml}</div>
+              <div class="meter-row">${buildSegMeter(runwayPct, meterCls)}</div>
             </div>
-            <div class="stat stat-balance">
-              <span class="stat-label">余额</span>
-              <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
+            <div class="kpi-block right">
+              <span class="kpi-label">余额</span>
+              <div class="kpi-num-row"><span class="kpi-big tabular">${esc(money(balance))}</span></div>
             </div>
           </div>
 
@@ -292,12 +322,14 @@ function renderPower(power) {
             days: forecast.days || [],
             avgKwh,
             windowDays: forecast.window_days || 30,
+            gradId: `p${i}`,
           })}
         </article>
       `;
     })
     .join("");
   bindChartHover(grid);
+  return households.length;
 }
 
 function cnMonthDay(isoDateTime, withTime = false) {
@@ -311,58 +343,15 @@ function cnMonthDay(isoDateTime, withTime = false) {
   return `${m}月${d}日`;
 }
 
-function buildPaceGauge(remainPct, idealRemainPct) {
-  const size = 46;
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = 18;
-  const circ = 2 * Math.PI * r;
-  const pct = remainPct == null ? 0 : Math.max(0, Math.min(100, Number(remainPct)));
-  const dash = circ * (pct / 100);
-  const strokeColor = pct <= 0 ? "var(--danger)" : "var(--unicom)";
-
-  // Radial tick marking where remaining % would sit on the ideal diagonal right now.
-  let tickSvg = "";
-  if (idealRemainPct != null) {
-    const ideal = Math.max(0, Math.min(100, Number(idealRemainPct)));
-    const rad = ((ideal / 100) * 360 - 90) * (Math.PI / 180);
-    const x1 = cx + (r - 4.2) * Math.cos(rad);
-    const y1 = cy + (r - 4.2) * Math.sin(rad);
-    const x2 = cx + (r + 4.2) * Math.cos(rad);
-    const y2 = cy + (r + 4.2) * Math.sin(rad);
-    tickSvg = `<line class="pace-ring-tick" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" />`;
-  }
-
-  return `
-    <svg class="pace-gauge" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-      <circle class="pace-ring-track" cx="${cx}" cy="${cy}" r="${r}" />
-      ${
-        pct > 0
-          ? `<circle
-              class="pace-ring-arc"
-              cx="${cx}"
-              cy="${cy}"
-              r="${r}"
-              stroke="${strokeColor}"
-              stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}"
-              transform="rotate(-90 ${cx} ${cy})"
-            />`
-          : ""
-      }
-      ${tickSvg}
-    </svg>
-  `;
-}
-
 /**
- * Monthly ideal-vs-actual consumption curve:
+ * Monthly ideal-vs-actual consumption curve in btop terminal style:
  * - Dashed diagonal: ideal linear pace from 100% at month start to 0% at reset.
- * - Solid blue curve: actual remaining % snapshots through the month.
- * - Shaded band between them: warm sand when burning faster than ideal, cool blue when slower.
+ * - Solid cyan curve: actual remaining % snapshots through the month.
+ * - Shaded deviation bands: amber when faster than ideal, cyan when slower.
  */
 function buildMonthlyPaceChart(cycle) {
   const width = 760;
-  const height = 100;
+  const height = 112;
   const padX = 2;
   const padY = 6;
   const plotW = width - padX * 2;
@@ -424,58 +413,61 @@ function buildMonthlyPaceChart(cycle) {
   }
 
   const totalGb = cycle?.total_gb != null && Number(cycle.total_gb) > 0 ? Number(cycle.total_gb) : null;
-  const fmtGb = (v) => `${Number(v.toFixed(1))} GB`;
+  const fmtGb = (v) => `${Number(v.toFixed(1))}G`;
   const topLabel = totalGb != null ? fmtGb(totalGb) : "100%";
   const midLabel = totalGb != null ? fmtGb(totalGb / 2) : "50%";
+  const zeroLabel = totalGb != null ? "0G" : "0";
 
   return `
-    <div class="pace-chart-grid">
-      <div class="pace-yaxis tabular" aria-hidden="true">
-        <span>${esc(topLabel)}</span>
-        <span>${esc(midLabel)}</span>
-        <span>0</span>
-      </div>
-      <div class="pace-chart-main">
-        <svg class="pace-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="每月理想消耗曲线与实际消耗曲线，总流量 ${esc(topLabel)}">
-          <line class="pace-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(100).toFixed(1)}" />
-          <line class="pace-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(50).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(50).toFixed(1)}" />
-          <line class="pace-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(0).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
-          ${areaSvg}
-          <line class="pace-ideal" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
-          ${lineSvg}
-        </svg>
-        <div class="pace-axis-row tabular">
-          <span>${esc(startLabel)}</span>
-          <span class="pace-legend">
-            <span class="pace-legend-item"><span class="pace-line-sample actual" aria-hidden="true"></span>实际</span>
-            <span class="pace-legend-item"><span class="pace-line-sample ideal" aria-hidden="true"></span>理想</span>
-          </span>
-          <span>${esc(resetLabel)}</span>
+    <div class="tui-plot">
+      <div class="pace-grid-wrap">
+        <div class="pace-yaxis tabular" aria-hidden="true">
+          <span>${esc(topLabel)}</span>
+          <span>${esc(midLabel)}</span>
+          <span>${esc(zeroLabel)}</span>
+        </div>
+        <div class="pace-main">
+          <svg class="pace-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="每月理想消耗曲线与实际消耗曲线，总流量 ${esc(topLabel)}">
+            <line class="t-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(100).toFixed(1)}" />
+            <line class="t-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(50).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(50).toFixed(1)}" />
+            <line class="t-axis" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(0).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
+            ${areaSvg}
+            <line class="pace-ideal" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
+            ${lineSvg}
+          </svg>
+          <div class="pace-axis-row tabular">
+            <span>${esc(startLabel)}</span>
+            <span class="pace-legend">
+              <span><span class="leg-actual" aria-hidden="true">━━</span>实际</span>
+              <span><span class="leg-ideal" aria-hidden="true">╌╌</span>理想</span>
+            </span>
+            <span>${esc(resetLabel)}</span>
+          </div>
         </div>
       </div>
     </div>
   `;
 }
 
-function renderUnicom(unicom) {
+function renderUnicom(unicom, boxIndex) {
   const board = document.getElementById("unicom-board");
-  const phoneEl = document.getElementById("unicom-phone");
 
   if (!unicom || !unicom.has_data) {
-    phoneEl.textContent = "";
-    board.innerHTML = `<div class="empty-card">暂无联通数据</div>`;
+    board.innerHTML = `<div class="tui-box blue empty-card">暂无联通数据</div>`;
     return;
   }
 
-  phoneEl.textContent = unicom.phone_mask || "";
   const cycle = unicom.cycle || {};
   const balance = Number(unicom.balance_yuan || 0);
   const resetText = cnMonthDay(cycle.reset_at || "", true);
   const remainPct = cycle.remain_pct;
+  const idealPct = cycle.ideal_remain_pct;
+  const phoneLabel = unicom.phone_mask ? `unicom ${unicom.phone_mask}` : "unicom";
+
   const pctHtml =
     remainPct == null
-      ? `<span class="stat-big muted">--</span>`
-      : `<span class="stat-big tabular">${Math.round(Number(remainPct))}</span><span class="stat-unit">%</span>`;
+      ? `<span class="kpi-big muted">--</span>`
+      : `<span class="kpi-big accent tabular">${Math.round(Number(remainPct))}</span><span class="kpi-unit">%</span>`;
 
   let paceText = "";
   if (remainPct != null && remainPct <= 0) {
@@ -483,29 +475,34 @@ function renderUnicom(unicom) {
   } else if (cycle.will_exhaust_early && cycle.exhaust_at) {
     paceText = `按此速度，预计 ${cnMonthDay(cycle.exhaust_at)} 用完`;
   } else if (cycle.projected_end_remain_pct != null && remainPct != null) {
-    paceText = `按此速度，本月够用`;
+    paceText = "按此速度，本月够用";
   } else {
     paceText = "暂无消耗速率";
   }
 
-  const subtitle = [resetText ? `重置于 ${resetText}` : "", paceText].filter(Boolean).join(" · ");
   const toneClass = remainPct != null && remainPct <= 0 ? "danger" : cycle.will_exhaust_early ? "warn" : "blue";
+  const segCls = toneClass === "danger" ? "on-danger" : toneClass === "warn" ? "on-warn" : "on-blue";
 
   board.innerHTML = `
-    <article class="unicom-card pace-card ${toneClass}">
-      <div class="pace-header">
-        <div class="pace-labels-row">
-          <span class="stat-label pace-label-row">
-            <span class="pace-label-main">本月流量剩余</span>${subtitle ? `<span class="pace-sub tabular">· ${esc(subtitle)}</span>` : ""}
+    <article class="tui-box ${toneClass}">
+      <span class="tui-title-left"><span class="tui-bracket">[</span><span class="tui-idx">${boxIndex}</span>net · ${esc(phoneLabel)}<span class="tui-bracket">]</span></span>
+      ${resetText ? `<span class="tui-title-right tabular"><span class="tui-bracket">[</span>reset ${esc(resetText)}<span class="tui-bracket">]</span></span>` : ""}
+
+      <div class="kpi-row">
+        <div class="kpi-block">
+          <span class="kpi-label">
+            <span class="kpi-label-accent">本月流量剩余</span>
+            ${paceText ? `<span>· ${esc(paceText)}</span>` : ""}
           </span>
-          <span class="stat-label pace-bal-label">余额</span>
-        </div>
-        <div class="pace-values-row">
-          <div class="pace-remain-val">
-            ${buildPaceGauge(remainPct, cycle.ideal_remain_pct)}
-            <span class="stat-value stat-pace">${pctHtml}</span>
+          <div class="kpi-num-row">${pctHtml}</div>
+          <div class="meter-row">
+            ${buildSegMeter(remainPct, segCls, idealPct)}
+            ${idealPct != null ? `<span class="meter-note tabular">│ 理想 ${Number(idealPct).toFixed(1)}%</span>` : ""}
           </div>
-          <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
+        </div>
+        <div class="kpi-block right">
+          <span class="kpi-label">余额</span>
+          <div class="kpi-num-row"><span class="kpi-big tabular">${esc(money(balance))}</span></div>
         </div>
       </div>
 
@@ -516,8 +513,8 @@ function renderUnicom(unicom) {
 
 function renderPanel(panel) {
   renderSync(panel.power?.fetch, panel.unicom?.fetch);
-  renderPower(panel.power);
-  renderUnicom(panel.unicom);
+  const count = renderPower(panel.power);
+  renderUnicom(panel.unicom, count + 1);
 }
 
 async function loadPanel() {
@@ -528,7 +525,7 @@ async function loadPanel() {
   } catch (err) {
     const errBox = document.getElementById("error-strip");
     errBox.hidden = false;
-    errBox.innerHTML = `<span class="error-pill">${ICONS.warn}<span>加载失败（${esc(err.message)}）</span></span>`;
+    errBox.innerHTML = `<span class="error-pill">[!] 加载失败（${esc(err.message)}）</span>`;
   }
 }
 

@@ -3,66 +3,42 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="家庭监控纯图表看板：电费余额与耗尽预测、7日日均用电、联通话费与流量余量。" />
-    <title>家庭监控</title>
+    <meta name="description" content="家庭监控 btop 终端 TUI 风格只读看板：电费余额与近 30 日用电、联通月度理想与实际流量消耗曲线。" />
+    <title>btop // home-monitor</title>
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%230f766e'/%3E%3Cpath d='M6 13.5L14 7l8 6.5M8.5 12v8.5h11V12' fill='none' stroke='%23f0fdfa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%230b0e14' stroke='%234ade80' stroke-width='1.8'/%3E%3Cpath d='M7 10l4 4-4 4M14 18h7' fill='none' stroke='%234ade80' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <div class="page-shell">
-      <header class="topbar">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 28 28" fill="none">
-              <path d="M4.5 13.2L14 5.5l9.5 7.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M7 11.8v9.7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-9.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M10.5 17.5h2.1l1.2-2.8 1.5 4.2 1.2-1.4h1.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </div>
-          <h1>家庭监控</h1>
+    <div class="term-shell">
+      <header class="term-bar">
+        <div class="term-brand">
+          <span class="term-badge">btop</span>
+          <h1>home-monitor</h1>
+          <span class="term-sub">// read-only</span>
         </div>
-        <div class="sync-strip" id="sync-strip" aria-label="同步状态"></div>
+        <div class="term-sync tabular" id="sync-strip" aria-label="同步状态"></div>
       </header>
 
       <div class="error-strip" id="error-strip" hidden></div>
 
-      <main class="dashboard-main">
-        <section class="domain-section" aria-labelledby="power-heading">
-          <div class="section-head">
-            <span class="section-icon icon-power" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M13 2L4.5 13.5H12L11 22L19.5 10.5H12L13 2Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </span>
-            <h2 id="power-heading">电费</h2>
-          </div>
-          <div class="households-grid" id="households-grid">
-            <div class="empty-card">加载中…</div>
-          </div>
+      <main class="term-main">
+        <section class="power-grid" id="households-grid" aria-label="电费监控">
+          <div class="tui-box empty-card">loading power metrics…</div>
         </section>
 
-        <section class="domain-section" aria-labelledby="unicom-heading">
-          <div class="section-head">
-            <span class="section-icon icon-unicom" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M4.9 19.1A10 10 0 0 1 19.1 4.9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-                <path d="M8.5 15.5a5 5 0 0 1 7-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-                <circle cx="12" cy="12" r="1.7" fill="currentColor" />
-                <path d="M12 13.7V21M9 21h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-              </svg>
-            </span>
-            <h2 id="unicom-heading">联通</h2>
-            <span class="section-tag tabular" id="unicom-phone"></span>
-          </div>
-          <div id="unicom-board">
-            <div class="empty-card">加载中…</div>
-          </div>
+        <section id="unicom-board" aria-label="联通监控">
+          <div class="tui-box empty-card">loading unicom metrics…</div>
         </section>
       </main>
+
+      <footer class="term-foot tabular">
+        <span>sls://home-monitor-xjq/home-monitor-metrics</span>
+        <span><span class="key-tag">hover</span> inspect daily kWh · <span class="key-tag">cron</span> 08:00 CST</span>
+      </footer>
     </div>
     <script src="/app.js"></script>
   </body>
