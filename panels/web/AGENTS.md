@@ -31,6 +31,26 @@ python3 scripts/local_dashboard.py
 
 ## 部署到阿里云
 
+### GitHub Actions 自动部署
+
+独立工作流位于 [.github/workflows/deploy-web-panel.yml](../../.github/workflows/deploy-web-panel.yml)：仅在 `panels/web/**`（忽略 `*.md`）或该工作流自身变更合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发。
+
+在仓库 `Settings → Secrets and variables → Actions` 配置：
+
+- **Secrets（必填）**：`ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET`
+- **Secrets（可选）**：
+  - `DASHBOARD_TOKEN`：网页看板访问口令（未设置时会自动保留已有 FC 函数中的口令，不会在更新时重置）
+- **Variables（可选，均有默认值）**：
+  - `ALIYUN_REGION`（默认 `cn-hangzhou`）
+  - `SLS_PROJECT`（默认 `home-monitor-xjq`）
+  - `SLS_LOGSTORE` / `POWER_SLS_LOGSTORE` / `UNICOM_SLS_LOGSTORE`（默认均为 `home-monitor-metrics`）
+  - `OSS_BUCKET`（默认 `home-monitor-secret`，仅部署期用于上传代码包 `fc-packages/<FC_DASHBOARD>.zip`）
+  - `FC_ROLE_NAME`（默认 `home-monitor-fc`）
+  - `FC_WEB_PANEL`（默认 `home-monitor-web-panel`）
+  - `SKIP_ENSURE_ROLE`（默认 `0`；CI 子账号无 RAM 权限时自动跳过或可显式设为 `1`）
+
+### 手动部署
+
 ```bash
 cd panels/web
 export ALIBABA_CLOUD_ACCESS_KEY_ID=...
@@ -42,4 +62,4 @@ python3 scripts/package.py
 python3 scripts/deploy.py
 ```
 
-默认部署为 FC 函数 `home-monitor-web-panel`（可通过 `FC_DASHBOARD` 覆盖），仅申请对两个 SLS Logstore 的只读权限，不读写 OSS。面板默认带访问口令，不要把含 `?token=` 的完整地址发到公开场合。
+默认部署为 FC 函数 `home-monitor-web-panel`（可通过 `FC_DASHBOARD` 覆盖，配置 `0.25 vCPU / 256 MB`），运行时仅对共用 SLS Logstore `home-monitor-metrics` 只读，不读写 OSS。面板默认带访问口令，不要把含 `?token=` 的完整地址发到公开场合。

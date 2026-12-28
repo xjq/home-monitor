@@ -16,7 +16,25 @@ PYTHONPATH=src pytest
 
 ## 部署到阿里云
 
-需要已开通日志服务、对象存储和函数计算，并准备 RAM 用户 AccessKey。
+### GitHub Actions 自动部署
+
+独立工作流位于 [.github/workflows/deploy-unicom-bill.yml](../../.github/workflows/deploy-unicom-bill.yml)：仅在 `metrics/unicom-bill/**`（忽略 `*.md`）或该工作流自身变更合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发（可选 `invoke_collector` 部署后立即取数一次）。
+
+在仓库 `Settings → Secrets and variables → Actions` 配置：
+
+- **Secrets（必填）**：`ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET`
+- **Variables（可选，均有默认值）**：
+  - `ALIYUN_REGION`（默认 `cn-hangzhou`）
+  - `SLS_PROJECT`（默认 `home-monitor-xjq`）
+  - `UNICOM_SLS_LOGSTORE` / `SLS_LOGSTORE`（默认 `home-monitor-metrics`）
+  - `OSS_BUCKET`（默认 `home-monitor-secret`）
+  - `FC_ROLE_NAME`（默认 `home-monitor-fc`）
+  - `FC_UNICOM_COLLECTOR`（默认 `unicom-bill-collector`）
+  - `SKIP_ENSURE_ROLE`（默认 `0`；CI 子账号无 RAM 权限时自动跳过或可显式设为 `1`）
+
+### 手动部署
+
+需要已开通日志服务、对象存储和函数计算，并准备 RAM 用户 AccessKey。`scripts/deploy.py` 会将打包产物分片上传至 `oss://<OSS_BUCKET>/fc-packages/<FC_COLLECTOR>.zip`，再通过 OSS 位置创建或更新 FC 函数。
 
 ```bash
 cd metrics/unicom-bill

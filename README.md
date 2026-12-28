@@ -24,22 +24,12 @@
 
 ## 自动部署到阿里云 FC
 
-工作流位于 [.github/workflows/deploy-fc.yml](.github/workflows/deploy-fc.yml)：每次 PR 合并到 `main` 且包含代码变更（忽略纯 `*.md` 文档改动）时，会自动运行单元测试、按目录增量打包并部署对应组件到阿里云函数计算 FC；也支持在 GitHub Actions 页面通过 `workflow_dispatch` 手动触发。
+每个 metric / panel 拥有各自独立的 GitHub Actions 工作流，仅在对应目录的代码变更合并到 `main` 时（忽略纯 `*.md` 文档改动）触发单节点测试、打包与部署，也可以在 Actions 页面按组件单独手动触发：
 
-在仓库 `Settings → Secrets and variables → Actions` 配置：
+| 组件 | 工作流 | 部署说明与配置 |
+|---|---|---|
+| 家庭电量采集 | [.github/workflows/deploy-home-power.yml](.github/workflows/deploy-home-power.yml) | [metrics/home-power/AGENTS.md](metrics/home-power/AGENTS.md#9-本地测试和部署) |
+| 联通话费与流量采集 | [.github/workflows/deploy-unicom-bill.yml](.github/workflows/deploy-unicom-bill.yml) | [metrics/unicom-bill/AGENTS.md](metrics/unicom-bill/AGENTS.md#部署到阿里云) |
+| 网页聚合看板 | [.github/workflows/deploy-web-panel.yml](.github/workflows/deploy-web-panel.yml) | [panels/web/AGENTS.md](panels/web/AGENTS.md#部署到阿里云) |
 
-- **Secrets（必填）**：
-  - `ALIBABA_CLOUD_ACCESS_KEY_ID`
-  - `ALIBABA_CLOUD_ACCESS_KEY_SECRET`
-- **Secrets（可选）**：
-  - `DASHBOARD_TOKEN`：网页看板访问口令（未设置时会自动保留已有 FC 函数中的口令，不会在更新时重置）
-- **Variables（可选，均有默认值）**：
-  - `ALIYUN_REGION`（默认 `cn-hangzhou`）
-  - `SLS_PROJECT`（默认 `home-monitor-xjq`）
-  - `POWER_SLS_LOGSTORE`（默认 `home-monitor-electric`）
-  - `UNICOM_SLS_LOGSTORE`（默认 `home-monitor-unicom`）
-  - `OSS_BUCKET`（默认 `home-monitor-secret`）
-  - `FC_ROLE_NAME`（默认 `home-monitor-fc`）
-  - `FC_POWER_COLLECTOR`（默认 `home-power-collector`）
-  - `FC_UNICOM_COLLECTOR`（默认 `unicom-bill-collector`）
-  - `FC_WEB_PANEL`（默认 `home-monitor-web-panel`）
+所有组件共用仓库 `Settings → Secrets and variables → Actions` 中的 `ALIBABA_CLOUD_ACCESS_KEY_ID` 和 `ALIBABA_CLOUD_ACCESS_KEY_SECRET`，其余组件级变量与部署细节见各自的 `AGENTS.md`。

@@ -9,7 +9,7 @@
 - 所有 metric 共用同一个 SLS Project（`home-monitor-xjq`）、同一个 Logstore（`home-monitor-metrics`，1 个 Shard，避免多个 Logstore 产生额外的活跃 Shard 租用费）和同一个 OSS Bucket（`home-monitor-secret`）。写入 SLS 时必须带 `metric` 字段（与 `metrics/` 下目录名一致，如 `home-power`、`unicom-bill`），查询时按 `metric` 过滤；部署脚本更新索引时按字段增量合并，不覆盖其他 metric 的索引。
 - metric 所需的登录状态通过 agent 管理，不要通过代码管理。
 - 对文档的修改可以直接推送到主分支；对代码的修改需要走 PR。
-- 代码 PR 合并到 `main` 后，由 [.github/workflows/deploy-fc.yml](.github/workflows/deploy-fc.yml) 按变更目录自动测试并部署到阿里云 FC。
+- 每个 metric 和 panel 维护各自独立的部署脚本（`scripts/deploy.py`）和独立的 GitHub Actions 工作流（`.github/workflows/deploy-<组件>.yml`），仅在对应目录代码变更合并到 `main` 时触发单节点自动测试和部署，不触发全量部署；具体部署说明和配置项见各目录的 `AGENTS.md`。
 
 ## 电量监控
 
