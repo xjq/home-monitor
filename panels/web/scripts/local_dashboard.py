@@ -180,6 +180,38 @@ def seed() -> None:
         "source": "unicom-app",
         "ingested_at": unicom_ts,
     }
+    # Daily usage snapshots across December (57.01 GB general quota).
+    total_general_gb = 57.01
+    unicom_daily_remain = [
+        (2, 55.8), (3, 53.9), (4, 52.7), (5, 50.1), (6, 48.8), (7, 45.2),
+        (8, 43.9), (9, 41.6), (10, 40.2), (11, 37.8), (12, 35.1), (13, 33.4),
+        (14, 30.2), (15, 29.0), (16, 27.6), (17, 25.1), (18, 22.9), (19, 21.8),
+        (20, 19.4), (21, 18.2), (22, 16.5), (23, 15.1), (24, 13.8), (25, 11.4),
+        (26, 10.2), (27, 8.9), (28, 7.66),
+    ]
+    unicom_snapshots = []
+    for day_num, remain_gb in unicom_daily_remain:
+        snap_ts = int(datetime(2026, 12, day_num, 8, 2, tzinfo=BEIJING).timestamp())
+        used_mb = round(max(0.0, (total_general_gb - remain_gb) * 1024.0), 2)
+        unicom_snapshots.append(
+            {
+                **unicom_common,
+                "event_type": "usage_snapshot",
+                "__time__": snap_ts,
+                "ingested_at": snap_ts,
+                "general_remain_gb": remain_gb,
+                "general_used_mb": used_mb,
+                "exclusive_remain_gb": 100.0,
+                "other_used_mb": 0.03,
+                "voice_remain_min": 945,
+                "voice_used_min": 55,
+                "sms_remain": 0,
+                "sms_exceed": 1,
+                "flow_warn": 1 if remain_gb < 10 else 0,
+                "source_updated_at": f"2026-12-{day_num:02d} 08:02:18",
+            }
+        )
+
     UNICOM_STORE.put(
         [
             {
@@ -192,21 +224,7 @@ def seed() -> None:
                 "owed_yuan": 0,
                 "billing_hold": 0,
             },
-            {
-                **unicom_common,
-                "event_type": "usage_snapshot",
-                "__time__": unicom_ts,
-                "general_remain_gb": 7.66,
-                "general_used_mb": 101740.97,
-                "exclusive_remain_gb": 100.0,
-                "other_used_mb": 0.03,
-                "voice_remain_min": 945,
-                "voice_used_min": 55,
-                "sms_remain": 0,
-                "sms_exceed": 1,
-                "flow_warn": 1,
-                "source_updated_at": "2026-12-28 08:02:18",
-            },
+            *unicom_snapshots,
             {
                 **unicom_common,
                 "event_type": "resource_pack",

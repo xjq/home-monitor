@@ -166,6 +166,46 @@ def test_build_panel_aggregates_power_and_unicom():
     assert panel["unicom"]["voice_used_min"] == 55
     assert panel["unicom"]["forecast"]["remain_days"] == 2.2
     assert len(panel["unicom"]["packs"]) == 1
+    cycle = panel["unicom"]["cycle"]
+    assert cycle["reset_at"] == "2027-01-01 00:00"
+    assert cycle["remain_pct"] == 7.2
+    assert cycle["will_exhaust_early"] is True
+    assert cycle["points"][0]["progress"] == 0.0
+    assert cycle["points"][0]["remain_pct"] == 100.0
+    assert cycle["points"][-1]["remain_pct"] == 7.2
+
+
+def test_unicom_monthly_curve_tracks_fast_and_slow_pace():
+    from web_panel.unicom import build_monthly_curve
+
+    collected_at = datetime(2026, 12, 16, 12, 0, tzinfo=BEIJING)  # halfway through Dec (15.5 / 31 = 50%)
+    t1 = int(datetime(2026, 12, 6, 8, 0, tzinfo=BEIJING).timestamp())
+    t2 = int(datetime(2026, 12, 16, 12, 0, tzinfo=BEIJING).timestamp())
+
+    # Under budget: 70% remaining at 50% elapsed -> projected 40% left at month end.
+    slow = build_monthly_curve(
+        [
+            {"__time__": t1, "ingested_at": t1, "general_remain_gb": 85.0, "general_used_mb": 15.0 * 1024},
+            {"__time__": t2, "ingested_at": t2, "general_remain_gb": 70.0, "general_used_mb": 30.0 * 1024},
+        ],
+        collected_at,
+    )
+    assert slow["ideal_remain_pct"] == 50.0
+    assert slow["remain_pct"] == 70.0
+    assert slow["will_exhaust_early"] is False
+    assert slow["projected_end_remain_pct"] == 40.0
+    assert len(slow["points"]) == 3  # month start anchor + 2 snapshots
+
+    # Over budget: 25% remaining at 50% elapsed -> will exhaust before reset.
+    fast = build_monthly_curve(
+        [
+            {"__time__": t2, "ingested_at": t2, "general_remain_gb": 25.0, "general_used_mb": 75.0 * 1024},
+        ],
+        collected_at,
+    )
+    assert fast["remain_pct"] == 25.0
+    assert fast["will_exhaust_early"] is True
+    assert fast["exhaust_at"].startswith("2026-12-21")
 
 
 def test_forecast_fills_missing_days_as_zero_and_skips_pending():
