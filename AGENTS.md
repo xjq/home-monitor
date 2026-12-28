@@ -8,6 +8,7 @@
 - 每种面板聚合多个 metric，也对应一个 FC 函数或一个 App。
 - metric 所需的登录状态通过 agent 管理，不要通过代码管理。
 - 对文档的修改可以直接推送到主分支；对代码的修改需要走 PR。
+- 代码 PR 合并到 `main` 后，由 [.github/workflows/deploy-fc.yml](.github/workflows/deploy-fc.yml) 按变更目录自动测试并部署到阿里云 FC。
 
 ## 电量监控
 
