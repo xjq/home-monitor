@@ -9,7 +9,6 @@ from home_monitor.mapping import (
     records_from_state,
     sanitize_error,
 )
-from home_monitor.panel import build_panel
 from home_monitor.sls import MemoryLogStore, logstore_name, merge_index_json
 from home_monitor.timeutil import day_start_unix, month_start_unix
 
@@ -121,13 +120,14 @@ def test_empty_accounts_means_login_expired():
     assert errors[0]["login_expired"] is True
 
 
-def test_panel_from_memory_store_isolates_other_metrics():
+def test_memory_store_roundtrip():
     store = MemoryLogStore()
     collected_ts = int(datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING).timestamp())
     records, _, _ = records_from_state(
         SAMPLE_STATE, collected_at=datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING)
     )
     store.put(records)
+    now = collected_ts
     store.put(
         [
             fetch_log_record(
@@ -140,7 +140,7 @@ def test_panel_from_memory_store_isolates_other_metrics():
                 daily_written=3,
                 bill_written=1,
             ),
-            # Another metric in the same shared Logstore must not pollute power panel.
+            # Another metric in the same shared Logstore must not pollute power queries.
             {
                 "metric": "unicom-bill",
                 "event_type": "fetch_log",
@@ -160,10 +160,10 @@ def test_panel_from_memory_store_isolates_other_metrics():
             },
         ]
     )
-    panel = build_panel(store, now=int(datetime(2026, 12, 28, 2, 0, tzinfo=BEIJING).timestamp()))
-    assert panel["fetch"]["status"] == "success"
-    assert panel["households"][0]["cons_no_tail"] == "292065"
-    assert panel["households"][0]["balance_yuan"] == 90.78
+    rows = store.query("metric: home-power and event_type: balance", now - 3600, now + 60)
+    assert len(rows) == 1
+    assert rows[0]["cons_no_tail"] == "292065"
+    assert rows[0]["balance_yuan"] == 90.78
 
 
 def test_shared_logstore_default_and_index_merge():

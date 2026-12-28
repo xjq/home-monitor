@@ -7,7 +7,6 @@ from unicom_monitor.mapping import (
     sanitize_error,
     snapshot_from_payloads,
 )
-from unicom_monitor.panel import build_panel
 from unicom_monitor.sls import MemoryLogStore, logstore_name, merge_index_json
 
 BEIJING = timezone(timedelta(hours=8))
@@ -86,14 +85,16 @@ def test_forecast_uses_month_to_date_average() -> None:
     assert forecast["remain_days"] == 2.2
 
 
-def test_panel_reads_latest_snapshot_and_isolates_other_metrics() -> None:
+def test_memory_store_roundtrip() -> None:
     snapshot = snapshot_from_payloads(phone="18600008046", balance=SAMPLE_BALANCE, usage=SAMPLE_USAGE)
     store = MemoryLogStore()
-    collected_ts = int(datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING).timestamp())
-    records, counts = records_from_snapshot(snapshot, datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING))
+    collected_at = datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING)
+    collected_ts = int(collected_at.timestamp())
+    records, counts = records_from_snapshot(snapshot, collected_at)
     store.put(records)
     from unicom_monitor.mapping import fetch_log_record
 
+    now = collected_ts
     store.put(
         [
             fetch_log_record(
@@ -104,7 +105,7 @@ def test_panel_reads_latest_snapshot_and_isolates_other_metrics() -> None:
                 snapshot=snapshot,
                 **counts,
             ),
-            # Another metric in the same shared Logstore must not pollute unicom panel.
+            # Another metric in the same shared Logstore must not pollute unicom queries.
             {
                 "metric": "home-power",
                 "event_type": "fetch_log",
@@ -123,11 +124,11 @@ def test_panel_reads_latest_snapshot_and_isolates_other_metrics() -> None:
             },
         ]
     )
-    panel = build_panel(store, now=int(datetime(2026, 12, 28, 4, 0, tzinfo=BEIJING).timestamp()))
-    assert panel["balance_yuan"] == 284.80
-    assert panel["general_remain_gb"] == 7.66
-    assert panel["fetch"]["status"] == "success"
-    assert len(panel["packs"]) == 2
+    balances = store.query("metric: unicom-bill and event_type: balance", now - 3600, now + 60)
+    packs = store.query("metric: unicom-bill and event_type: resource_pack", now - 3600, now + 60)
+    assert len(balances) == 1
+    assert balances[0]["balance_yuan"] == 284.80
+    assert len(packs) == 2
 
 
 def test_shared_logstore_default_and_index_merge() -> None:
