@@ -96,7 +96,7 @@ def test_records_from_state_and_sanitize():
     assert classify_error("登录已过期，请重新登录", True) == "login_expired"
 
 
-def test_forecast_uses_ready_days_only():
+def test_forecast_fills_missing_days_with_zero():
     days = [
         {"usage_date": "2026-12-14", "usage_kwh": 15.58, "data_status": "ready"},
         {"usage_date": "2026-12-15", "usage_kwh": 53.46, "data_status": "ready"},
@@ -106,11 +106,21 @@ def test_forecast_uses_ready_days_only():
         {"usage_date": "2026-12-22", "usage_kwh": 51.9, "data_status": "ready"},
         {"usage_date": "2026-12-24", "usage_kwh": 27.6, "data_status": "ready"},
         {"usage_date": "2026-12-25", "usage_kwh": 46.21, "data_status": "ready"},
+        {"usage_date": "2026-12-26", "usage_kwh": 0, "data_status": "pending"},
     ]
     result = forecast_from_days(90.78, days, 0.4733)
-    assert result["days"][-1]["date"] == "2026-12-25"
-    assert len(result["days"]) == 7
-    assert result["remain_days"] == 5.4
+    assert [d["date"] for d in result["days"]] == [
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-25",
+    ]
+    assert [d["kwh"] for d in result["days"]] == [0.0, 0.0, 15.44, 51.9, 0.0, 27.6, 46.21]
+    assert result["avg_kwh"] == 20.16
+    assert result["remain_days"] == 9.5
 
 
 def test_empty_accounts_means_login_expired():

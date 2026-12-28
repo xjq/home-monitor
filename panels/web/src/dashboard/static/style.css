@@ -502,6 +502,11 @@ body {
   fill: var(--power-peak);
 }
 
+.bar-val.is-zero {
+  fill: var(--text-muted);
+  font-weight: 500;
+}
+
 .avg-line {
   stroke: rgba(15, 118, 110, 0.48);
   stroke-width: 1.5;
