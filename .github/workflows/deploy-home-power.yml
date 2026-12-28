@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "metrics/home-power/**"
-      - ".github/workflows/deploy-home-power.yml"
       - "!**.md"
   workflow_dispatch:
     inputs:

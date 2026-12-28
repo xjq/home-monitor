@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "metrics/unicom-bill/**"
-      - ".github/workflows/deploy-unicom-bill.yml"
       - "!**.md"
   workflow_dispatch:
     inputs:

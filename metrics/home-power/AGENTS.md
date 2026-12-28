@@ -257,7 +257,7 @@ PYTHONPATH=src pytest
 
 ### GitHub Actions 自动部署
 
-独立工作流位于 [.github/workflows/deploy-home-power.yml](../../.github/workflows/deploy-home-power.yml)：仅在 `metrics/home-power/**`（忽略 `*.md`）或该工作流自身变更合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发（可选 `invoke_collector` 部署后立即取数一次）。
+独立工作流位于 [.github/workflows/deploy-home-power.yml](../../.github/workflows/deploy-home-power.yml)：仅在 `metrics/home-power/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发（可选 `invoke_collector` 部署后立即取数一次）。
 
 在仓库 `Settings → Secrets and variables → Actions` 配置：
 

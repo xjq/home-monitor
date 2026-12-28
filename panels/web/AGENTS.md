@@ -33,7 +33,7 @@ python3 scripts/local_dashboard.py
 
 ### GitHub Actions 自动部署
 
-独立工作流位于 [.github/workflows/deploy-web-panel.yml](../../.github/workflows/deploy-web-panel.yml)：仅在 `panels/web/**`（忽略 `*.md`）或该工作流自身变更合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发。
+独立工作流位于 [.github/workflows/deploy-web-panel.yml](../../.github/workflows/deploy-web-panel.yml)：仅在 `panels/web/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发。
 
 在仓库 `Settings → Secrets and variables → Actions` 配置：
 

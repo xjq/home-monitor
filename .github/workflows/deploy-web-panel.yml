@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "panels/web/**"
-      - ".github/workflows/deploy-web-panel.yml"
       - "!**.md"
   workflow_dispatch:
 
