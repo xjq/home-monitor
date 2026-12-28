@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from unicom_monitor.sls import INDEX_KEYS, build_index_config, sls_endpoint  # noqa: E402
+from unicom_monitor.sls import INDEX_KEYS, build_index_config, merge_index_json, sls_endpoint  # noqa: E402
 
 
 def env(name: str, default: str = "") -> str:
@@ -46,7 +46,7 @@ def get_account_id(ak: str, sk: str) -> str:
 
 
 def ensure_sls(ak: str, sk: str, region: str, project: str, logstore: str) -> None:
-    from aliyun.log import LogClient, LogException
+    from aliyun.log import IndexConfig, LogClient, LogException
 
     client = LogClient(sls_endpoint(region), ak, sk)
     try:
@@ -76,12 +76,23 @@ def ensure_sls(ak: str, sk: str, region: str, project: str, logstore: str) -> No
         print(f"created SLS logstore {logstore}")
         time.sleep(3)
     try:
-        client.get_index_config(project, logstore)
-        print("SLS index exists")
+        resp = client.get_index_config(project, logstore)
     except LogException:
         client.create_index(project, logstore, build_index_config())
         print("created SLS index")
         time.sleep(3)
+    else:
+        existing = resp.get_index_config().to_json()
+        desired = build_index_config().to_json()
+        merged, changed = merge_index_json(existing, desired)
+        if changed:
+            updated = IndexConfig()
+            updated.from_json(merged)
+            client.update_index(project, logstore, updated)
+            print("updated SLS index")
+            time.sleep(3)
+        else:
+            print("SLS index exists")
 
 
 def ensure_oss(ak: str, sk: str, region: str, bucket: str) -> None:
@@ -135,7 +146,7 @@ def ensure_role(ak: str, sk: str, role_name: str, project: str, logstore: str, b
         print(f"created RAM role {role_name}")
         time.sleep(5)
 
-    policy_name = f"{role_name}-unicom-policy"
+    policy_name = f"{role_name}-shared-policy"
     document = {
         "Version": "1",
         "Statement": [
@@ -350,7 +361,7 @@ def main() -> None:
     region = env("ALIYUN_REGION", "cn-hangzhou")
     account_id = get_account_id(ak, sk)
     project = env("SLS_PROJECT", "home-monitor-xjq")
-    logstore = env("SLS_LOGSTORE", "home-monitor-unicom")
+    logstore = env("SLS_LOGSTORE", "home-monitor-metrics")
     bucket = env("OSS_BUCKET", "home-monitor-secret")
     role_name = env("FC_ROLE_NAME", "home-monitor-fc")
     collector_name = env("FC_COLLECTOR", "unicom-bill-collector")

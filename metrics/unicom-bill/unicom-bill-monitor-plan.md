@@ -119,9 +119,9 @@
 
 ## 5. SLS 数据结构
 
-用 1 个标准型 Logstore，1 个 Shard。用 `event_type` 区分记录。SLS 只能追加，同一时刻的余量可以再写一条，查询时取最新一条。
+用 1 个标准型共用 Logstore（`home-monitor-metrics`），1 个 Shard。用 `metric` 区分不同监控项，用 `event_type` 区分记录。SLS 只能追加，同一时刻的余量可以再写一条，查询时取最新一条。
 
-电量监控和联通监控共用 SLS Project `home-monitor-xjq` 和 OSS Bucket `home-monitor-secret`，但分开 Logstore，避免字段互相混用。电量监控使用 `home-monitor-electric`，联通监控使用 `home-monitor-unicom`。
+电量监控和联通监控共用 SLS Project `home-monitor-xjq`、共用 Logstore `home-monitor-metrics` 和 OSS Bucket `home-monitor-secret`，避免多个 Logstore 产生额外的活跃 Shard 租用费。写入时必须带 `metric` 字段（电量监控为 `home-power`，联通监控为 `unicom-bill`），查询时按 `metric` 过滤；部署脚本更新索引时按字段增量合并。
 
 不存完整手机号、副卡成员号码、机主姓名、登录令牌。
 
@@ -129,6 +129,7 @@
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
+| `metric` | text | 固定 `unicom-bill` |
 | `event_type` | text | `balance` / `usage_snapshot` / `resource_pack` / `fetch_log` |
 | `phone_id` | text | 手机号摘要 |
 | `phone_tail` | text | 手机号尾号 |
@@ -222,7 +223,7 @@
 查询最近一次取数：
 
 ```sql
-event_type: fetch_log and stage: done |
+metric: unicom-bill and event_type: fetch_log and stage: done |
 SELECT status, balance_written, usage_written, pack_written, error_code, error_message, duration_ms
 FROM log
 ORDER BY __time__ DESC

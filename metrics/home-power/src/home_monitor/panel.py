@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from home_monitor.mapping import forecast_from_days
+from home_monitor.mapping import METRIC, forecast_from_days
 
 
 def _num(value: Any, default: float = 0.0) -> float:
@@ -34,7 +34,9 @@ def latest_by_key(rows: list[dict[str, Any]], key: str) -> dict[str, dict[str, A
 def build_panel(log_store: Any, now: int | None = None) -> dict[str, Any]:
     now = now or int(time.time())
     day = 24 * 3600
-    fetch_rows = log_store.query("event_type: fetch_log and stage: done", now - 7 * day, now + 60, limit=20)
+    fetch_rows = log_store.query(
+        f"metric: {METRIC} and event_type: fetch_log and stage: done", now - 7 * day, now + 60, limit=20
+    )
     fetch_rows = sorted(fetch_rows, key=lambda row: int(row.get("__time__") or 0), reverse=True)
     latest_fetch = fetch_rows[0] if fetch_rows else None
     stale = True
@@ -42,11 +44,13 @@ def build_panel(log_store: Any, now: int | None = None) -> dict[str, Any]:
         stale = now - int(latest_fetch.get("__time__") or 0) > 26 * 3600
 
     balances = latest_by_key(
-        log_store.query("event_type: balance", now - 14 * day, now + 60, limit=100),
+        log_store.query(f"metric: {METRIC} and event_type: balance", now - 14 * day, now + 60, limit=100),
         "household_id",
     )
-    daily_rows = log_store.query("event_type: daily_usage", now - 40 * day, now + day, limit=400)
-    monthly_rows = log_store.query("event_type: monthly_bill", now - 400 * day, now + day, limit=200)
+    daily_rows = log_store.query(f"metric: {METRIC} and event_type: daily_usage", now - 40 * day, now + day, limit=400)
+    monthly_rows = log_store.query(
+        f"metric: {METRIC} and event_type: monthly_bill", now - 400 * day, now + day, limit=200
+    )
 
     daily_latest: dict[tuple[str, str], dict[str, Any]] = {}
     for row in daily_rows:

@@ -8,7 +8,7 @@ from unicom_monitor.mapping import (
     snapshot_from_payloads,
 )
 from unicom_monitor.panel import build_panel
-from unicom_monitor.sls import MemoryLogStore
+from unicom_monitor.sls import MemoryLogStore, logstore_name, merge_index_json
 
 BEIJING = timezone(timedelta(hours=8))
 
@@ -72,6 +72,7 @@ def test_snapshot_and_records_hide_full_phone() -> None:
     assert snapshot["exclusive_remain_gb"] == 100
     records, counts = records_from_snapshot(snapshot, datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING))
     assert counts == {"balance_written": 1, "usage_written": 1, "pack_written": 2}
+    assert all(r["metric"] == "unicom-bill" for r in records)
     dumped = str(records)
     assert "18600008046" not in dumped
     assert records[0]["phone_mask"] == "186****8046"
@@ -85,9 +86,10 @@ def test_forecast_uses_month_to_date_average() -> None:
     assert forecast["remain_days"] == 2.2
 
 
-def test_panel_reads_latest_snapshot() -> None:
+def test_panel_reads_latest_snapshot_and_isolates_other_metrics() -> None:
     snapshot = snapshot_from_payloads(phone="18600008046", balance=SAMPLE_BALANCE, usage=SAMPLE_USAGE)
     store = MemoryLogStore()
+    collected_ts = int(datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING).timestamp())
     records, counts = records_from_snapshot(snapshot, datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING))
     store.put(records)
     from unicom_monitor.mapping import fetch_log_record
@@ -98,10 +100,27 @@ def test_panel_reads_latest_snapshot() -> None:
                 run_id="t1",
                 status="success",
                 stage="done",
-                ingested_at=int(datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING).timestamp()),
+                ingested_at=collected_ts,
                 snapshot=snapshot,
                 **counts,
-            )
+            ),
+            # Another metric in the same shared Logstore must not pollute unicom panel.
+            {
+                "metric": "home-power",
+                "event_type": "fetch_log",
+                "stage": "done",
+                "status": "failed",
+                "error_message": "power error",
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
+            {
+                "metric": "home-power",
+                "event_type": "balance",
+                "balance_yuan": 12.34,
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
         ]
     )
     panel = build_panel(store, now=int(datetime(2026, 12, 28, 4, 0, tzinfo=BEIJING).timestamp()))
@@ -109,6 +128,17 @@ def test_panel_reads_latest_snapshot() -> None:
     assert panel["general_remain_gb"] == 7.66
     assert panel["fetch"]["status"] == "success"
     assert len(panel["packs"]) == 2
+
+
+def test_shared_logstore_default_and_index_merge() -> None:
+    assert logstore_name() == "home-monitor-metrics"
+    existing = {"line": {"token": [" "]}, "keys": {"household_id": {"type": "text"}, "metric": {"type": "text"}}}
+    desired = {"line": {"token": [" "]}, "keys": {"metric": {"type": "text"}, "phone_id": {"type": "text"}}}
+    merged, changed = merge_index_json(existing, desired)
+    assert changed is True
+    assert set(merged["keys"]) == {"household_id", "metric", "phone_id"}
+    _, changed_again = merge_index_json(merged, desired)
+    assert changed_again is False
 
 
 def test_sanitize_and_classify() -> None:

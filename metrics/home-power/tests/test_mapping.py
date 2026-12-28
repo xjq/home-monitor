@@ -10,7 +10,7 @@ from home_monitor.mapping import (
     sanitize_error,
 )
 from home_monitor.panel import build_panel
-from home_monitor.sls import MemoryLogStore
+from home_monitor.sls import MemoryLogStore, logstore_name, merge_index_json
 from home_monitor.timeutil import day_start_unix, month_start_unix
 
 BEIJING = timezone(timedelta(hours=8))
@@ -72,6 +72,7 @@ def test_daily_time_is_beijing_midnight():
         today=datetime(2026, 12, 28, tzinfo=BEIJING),
     )
     assert rec["__time__"] == day_start_unix("2026-12-25")
+    assert rec["metric"] == "home-power"
     assert rec["data_status"] == "ready"
     assert rec["household_name"] == "户号尾号 292065"
     assert "住宅" not in rec["household_name"]
@@ -86,6 +87,7 @@ def test_records_from_state_and_sanitize():
     assert counts["balance_written"] == 1
     assert counts["daily_written"] == 3
     assert counts["bill_written"] == 1
+    assert all(r["metric"] == "home-power" for r in records)
     bill = [r for r in records if r["event_type"] == "monthly_bill"][0]
     assert bill["__time__"] == month_start_unix("2026-11")
     assert bill["avg_price"] == round(106.97 / 226, 4)
@@ -119,8 +121,9 @@ def test_empty_accounts_means_login_expired():
     assert errors[0]["login_expired"] is True
 
 
-def test_panel_from_memory_store():
+def test_panel_from_memory_store_isolates_other_metrics():
     store = MemoryLogStore()
+    collected_ts = int(datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING).timestamp())
     records, _, _ = records_from_state(
         SAMPLE_STATE, collected_at=datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING)
     )
@@ -131,15 +134,44 @@ def test_panel_from_memory_store():
                 run_id="abc",
                 status="success",
                 stage="done",
-                ingested_at=int(datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING).timestamp()),
+                ingested_at=collected_ts,
                 household_count=1,
                 balance_written=1,
                 daily_written=3,
                 bill_written=1,
-            )
+            ),
+            # Another metric in the same shared Logstore must not pollute power panel.
+            {
+                "metric": "unicom-bill",
+                "event_type": "fetch_log",
+                "stage": "done",
+                "status": "failed",
+                "error_message": "unicom error",
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
+            {
+                "metric": "unicom-bill",
+                "event_type": "balance",
+                "household_id": "aabbccddeeff0011",
+                "balance_yuan": 999.99,
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
         ]
     )
     panel = build_panel(store, now=int(datetime(2026, 12, 28, 2, 0, tzinfo=BEIJING).timestamp()))
     assert panel["fetch"]["status"] == "success"
     assert panel["households"][0]["cons_no_tail"] == "292065"
     assert panel["households"][0]["balance_yuan"] == 90.78
+
+
+def test_shared_logstore_default_and_index_merge():
+    assert logstore_name() == "home-monitor-metrics"
+    existing = {"line": {"token": [" "]}, "keys": {"phone_id": {"type": "text"}, "metric": {"type": "text"}}}
+    desired = {"line": {"token": [" "]}, "keys": {"metric": {"type": "text"}, "household_id": {"type": "text"}}}
+    merged, changed = merge_index_json(existing, desired)
+    assert changed is True
+    assert set(merged["keys"]) == {"phone_id", "metric", "household_id"}
+    _, changed_again = merge_index_json(merged, desired)
+    assert changed_again is False

@@ -4,7 +4,7 @@
 
 用联通 App 登录接口读取话费余额和套餐余量，由函数计算每天取数一次，面板按小时刷新。登录需要先完成官方安全验证，再收取短信验证码。
 
-与电量监控共用 SLS Project `home-monitor-xjq` 和 OSS Bucket `home-monitor-secret`。联通监控使用 Logstore `home-monitor-unicom`，登录态对象前缀 `unicom-state`。
+与电量监控共用 SLS Project `home-monitor-xjq`、共用 Logstore `home-monitor-metrics`（1 个 Shard，通过 `metric: unicom-bill` 区分）和 OSS Bucket `home-monitor-secret`，登录态对象前缀 `unicom-state`。
 
 函数计算默认域名 `*.fcapp.run` 在浏览器里会强制下载，面板走已备案自定义域名。当前电量面板域名是 HTTP，不要用 `https://`。`/app.js` 和 `/style.css` 可以不带口令加载，否则 HTTP 页面会因为脚本请求失败而显示空白。
 

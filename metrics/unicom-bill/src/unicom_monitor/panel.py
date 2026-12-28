@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from unicom_monitor.mapping import as_float, forecast_from_usage
+from unicom_monitor.mapping import METRIC, as_float, forecast_from_usage
 from unicom_monitor.timeutil import now_beijing
 
 
@@ -20,15 +20,20 @@ def latest_row(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
 def build_panel(log_store: Any, now: int | None = None) -> dict[str, Any]:
     now = now or int(time.time())
     day = 24 * 3600
-    fetch_rows = log_store.query("event_type: fetch_log and stage: done", now - 7 * day, now + 60, limit=20)
+    fetch_rows = log_store.query(
+        f"metric: {METRIC} and event_type: fetch_log and stage: done", now - 7 * day, now + 60, limit=20
+    )
     latest_fetch = latest_row(fetch_rows)
     stale = True
     if latest_fetch:
         stale = now - int(latest_fetch.get("__time__") or 0) > 26 * 3600
 
-    balance = latest_row(log_store.query("event_type: balance", now - 14 * day, now + 60, limit=20)) or {}
-    usage = latest_row(log_store.query("event_type: usage_snapshot", now - 14 * day, now + 60, limit=20)) or {}
-    packs = log_store.query("event_type: resource_pack", now - 3 * day, now + 60, limit=50)
+    balance = latest_row(log_store.query(f"metric: {METRIC} and event_type: balance", now - 14 * day, now + 60, limit=20)) or {}
+    usage = (
+        latest_row(log_store.query(f"metric: {METRIC} and event_type: usage_snapshot", now - 14 * day, now + 60, limit=20))
+        or {}
+    )
+    packs = log_store.query(f"metric: {METRIC} and event_type: resource_pack", now - 3 * day, now + 60, limit=50)
     latest_packs: dict[str, dict[str, Any]] = {}
     for row in packs:
         key = f"{row.get('pack_name')}|{row.get('pack_item')}|{row.get('flow_type')}"

@@ -7,6 +7,7 @@ from typing import Any
 
 from unicom_monitor.timeutil import now_beijing, unix_seconds
 
+METRIC = "unicom-bill"
 SOURCE = "unicom-app"
 PHONE_RE = re.compile(r"1\d{10}")
 TOKEN_RE = re.compile(r"(token|验证码|cookie|ecs_token|token_online)[=: ]+\S+", re.I)
@@ -62,6 +63,7 @@ def classify_error(message: str, login_expired: bool = False) -> str:
 def common_fields(snapshot: dict[str, Any], ingested_at: int) -> dict[str, Any]:
     phone = str(snapshot.get("phone") or "")
     return {
+        "metric": METRIC,
         "phone_id": phone_id_of(phone),
         "phone_tail": phone[-4:] if len(phone) >= 4 else "",
         "phone_mask": mask_phone(phone),
