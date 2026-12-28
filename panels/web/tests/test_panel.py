@@ -168,6 +168,7 @@ def test_build_panel_aggregates_power_and_unicom():
     assert len(panel["unicom"]["packs"]) == 1
     cycle = panel["unicom"]["cycle"]
     assert cycle["reset_at"] == "2027-01-01 00:00"
+    assert cycle["total_gb"] == 107.0
     assert cycle["remain_pct"] == 7.2
     assert cycle["will_exhaust_early"] is True
     assert cycle["points"][0]["progress"] == 0.0
@@ -190,6 +191,7 @@ def test_unicom_monthly_curve_tracks_fast_and_slow_pace():
         ],
         collected_at,
     )
+    assert slow["total_gb"] == 100.0
     assert slow["ideal_remain_pct"] == 50.0
     assert slow["remain_pct"] == 70.0
     assert slow["will_exhaust_early"] is False

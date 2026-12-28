@@ -464,6 +464,13 @@ body {
   gap: 16px;
 }
 
+.pace-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
 .pace-info {
   display: flex;
   flex-direction: column;
@@ -495,8 +502,8 @@ body {
 }
 
 .pace-ring {
-  width: 62px;
-  height: 62px;
+  width: 58px;
+  height: 58px;
   display: block;
 }
 
@@ -525,20 +532,46 @@ body {
 }
 
 .pace-ring-label {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 
-.pace-chart-wrap {
+.pace-chart-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+}
+
+.pace-yaxis {
+  height: 98px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 1px 0;
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pace-chart-main {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .pace-chart {
   width: 100%;
-  height: 92px;
+  height: 98px;
   display: block;
+}
+
+.pace-grid {
+  stroke: rgba(28, 25, 23, 0.07);
+  stroke-width: 1;
 }
 
 .pace-ideal {
@@ -617,6 +650,16 @@ body {
     font-size: 14px;
   }
 
+  .pace-head {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pace-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .pace-title {
     font-size: 16px;
   }
@@ -626,11 +669,16 @@ body {
   }
 
   .pace-ring {
-    width: 56px;
-    height: 56px;
+    width: 54px;
+    height: 54px;
   }
 
+  .pace-yaxis,
   .pace-chart {
-    height: 76px;
+    height: 82px;
+  }
+
+  .pace-yaxis {
+    font-size: 11px;
   }
 }

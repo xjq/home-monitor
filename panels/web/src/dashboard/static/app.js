@@ -427,20 +427,35 @@ function buildMonthlyPaceChart(cycle) {
     lineSvg = `<polyline class="pace-actual" vector-effect="non-scaling-stroke" points="${polyPts}" />`;
   }
 
+  const totalGb = cycle?.total_gb != null && Number(cycle.total_gb) > 0 ? Number(cycle.total_gb) : null;
+  const fmtGb = (v) => `${Number(v.toFixed(1))} GB`;
+  const topLabel = totalGb != null ? fmtGb(totalGb) : "100%";
+  const midLabel = totalGb != null ? fmtGb(totalGb / 2) : "50%";
+
   return `
-    <div class="pace-chart-wrap">
-      <svg class="pace-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="每月理想消耗曲线与实际消耗曲线">
-        ${areaSvg}
-        <line class="pace-ideal" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
-        ${lineSvg}
-      </svg>
-      <div class="pace-axis-row tabular">
-        <span>${esc(startLabel)}</span>
-        <span class="pace-legend">
-          <span class="pace-legend-item"><span class="pace-line-sample actual" aria-hidden="true"></span>实际</span>
-          <span class="pace-legend-item"><span class="pace-line-sample ideal" aria-hidden="true"></span>理想</span>
-        </span>
-        <span>${esc(resetLabel)}</span>
+    <div class="pace-chart-grid">
+      <div class="pace-yaxis tabular" aria-hidden="true">
+        <span>${esc(topLabel)}</span>
+        <span>${esc(midLabel)}</span>
+        <span>0</span>
+      </div>
+      <div class="pace-chart-main">
+        <svg class="pace-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="每月理想消耗曲线与实际消耗曲线，总流量 ${esc(topLabel)}">
+          <line class="pace-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(100).toFixed(1)}" />
+          <line class="pace-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(50).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(50).toFixed(1)}" />
+          <line class="pace-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(0).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
+          ${areaSvg}
+          <line class="pace-ideal" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
+          ${lineSvg}
+        </svg>
+        <div class="pace-axis-row tabular">
+          <span>${esc(startLabel)}</span>
+          <span class="pace-legend">
+            <span class="pace-legend-item"><span class="pace-line-sample actual" aria-hidden="true"></span>实际</span>
+            <span class="pace-legend-item"><span class="pace-line-sample ideal" aria-hidden="true"></span>理想</span>
+          </span>
+          <span>${esc(resetLabel)}</span>
+        </div>
       </div>
     </div>
   `;
@@ -459,6 +474,7 @@ function renderUnicom(unicom) {
   phoneEl.textContent = unicom.phone_mask || "";
   const cycle = unicom.cycle || {};
   const title = unicom.package_name || "通用流量";
+  const balance = Number(unicom.balance_yuan || 0);
   const resetText = cnMonthDay(cycle.reset_at || "", true);
 
   let paceText = "";
@@ -481,7 +497,13 @@ function renderUnicom(unicom) {
           <h3 class="pace-title">${esc(title)}</h3>
           <p class="pace-sub tabular">${esc(subtitle)}</p>
         </div>
-        ${buildPaceRing(cycle.remain_pct, cycle.ideal_remain_pct)}
+        <div class="pace-right">
+          ${buildPaceRing(cycle.remain_pct, cycle.ideal_remain_pct)}
+          <div class="stat stat-balance pace-balance">
+            <span class="stat-label">余额</span>
+            <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
+          </div>
+        </div>
       </div>
       ${buildMonthlyPaceChart(cycle)}
     </article>

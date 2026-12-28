@@ -74,12 +74,14 @@ def build_monthly_curve(
             deduped.append((ts, row))
 
     points: list[dict[str, Any]] = []
+    latest_total_gb: float | None = None
     for ts, row in deduped:
         remain_gb = max(0.0, as_float(row.get("general_remain_gb")))
         used_gb = max(0.0, as_float(row.get("general_used_mb")) / 1024.0)
         total_gb = remain_gb + used_gb
         if total_gb <= 0:
             continue
+        latest_total_gb = total_gb
         remain_ratio = max(0.0, min(1.0, remain_gb / total_gb))
         progress = max(0.0, min(1.0, (ts - start_ts) / span))
         points.append(
@@ -101,6 +103,7 @@ def build_monthly_curve(
         remain_gb = max(0.0, as_float(fallback_usage.get("general_remain_gb")))
         used_gb = max(0.0, as_float(fallback_usage.get("general_used_mb")) / 1024.0)
         total_gb = remain_gb + used_gb
+        latest_total_gb = total_gb if total_gb > 0 else None
         remain_pct = round(max(0.0, min(1.0, remain_gb / total_gb)) * 100.0, 1) if total_gb > 0 else 100.0
         latest_progress = elapsed_ratio
     else:
@@ -127,6 +130,7 @@ def build_monthly_curve(
     return {
         "month_start": month_start.strftime("%Y-%m-%d %H:%M"),
         "reset_at": month_end.strftime("%Y-%m-%d %H:%M"),
+        "total_gb": None if latest_total_gb is None else round(latest_total_gb, 1),
         "elapsed_pct": round(elapsed_ratio * 100.0, 1),
         "ideal_remain_pct": ideal_remain_pct,
         "remain_pct": remain_pct,
