@@ -27,9 +27,24 @@ def sanitize_error(message: str) -> str:
 
 
 def forecast_from_days(balance: float, days: list[dict[str, Any]], price: float) -> dict[str, Any]:
-    ready = [d for d in days if d.get("data_status") == "ready" or as_float(d.get("usage_kwh", d.get("total"))) > 0]
-    ready = sorted(ready, key=lambda d: str(d.get("usage_date") or d.get("date") or ""))[-7:]
-    if not ready or price <= 0:
+    kwh_by_date: dict[str, float] = {}
+    published_dates: list[str] = []
+    for d in days:
+        date_str = str(d.get("usage_date") or d.get("date") or "").strip()
+        if not date_str:
+            continue
+        try:
+            datetime.strptime(date_str, "%Y-%m-%d")
+        except ValueError:
+            continue
+        kwh = max(0.0, as_float(d.get("usage_kwh", d.get("total"))))
+        status = str(d.get("data_status") or "")
+        if status == "pending" and kwh <= 0:
+            continue
+        kwh_by_date[date_str] = kwh
+        published_dates.append(date_str)
+
+    if not published_dates:
         return {
             "avg_kwh": 0.0,
             "price": round(price, 4),
@@ -38,23 +53,35 @@ def forecast_from_days(balance: float, days: list[dict[str, Any]], price: float)
             "week_total": 0.0,
             "latest_date": "",
             "exhaust_date": None,
-            "days": [
-                {
-                    "date": str(d.get("usage_date") or d.get("date") or ""),
-                    "kwh": as_float(d.get("usage_kwh", d.get("total"))),
-                }
-                for d in ready
-            ],
+            "days": [],
         }
-    week_total = sum(as_float(d.get("usage_kwh", d.get("total"))) for d in ready)
-    avg_kwh = week_total / len(ready)
+
+    latest = max(published_dates)
+    end_dt = datetime.strptime(latest, "%Y-%m-%d")
+    window = []
+    for offset in range(6, -1, -1):
+        day_str = (end_dt - timedelta(days=offset)).strftime("%Y-%m-%d")
+        window.append({"date": day_str, "kwh": kwh_by_date.get(day_str, 0.0)})
+
+    if price <= 0:
+        return {
+            "avg_kwh": 0.0,
+            "price": round(price, 4),
+            "daily_cost": 0.0,
+            "remain_days": None,
+            "week_total": 0.0,
+            "latest_date": latest,
+            "exhaust_date": None,
+            "days": window,
+        }
+
+    week_total = sum(d["kwh"] for d in window)
+    avg_kwh = week_total / len(window)
     daily_cost = avg_kwh * price
     remain_days = balance / daily_cost if daily_cost > 0 else None
-    latest = str(ready[-1].get("usage_date") or ready[-1].get("date") or "")
     exhaust = None
-    if remain_days is not None and latest:
-        start = datetime.strptime(latest, "%Y-%m-%d")
-        exhaust = (start + timedelta(days=int(remain_days))).strftime("%Y-%m-%d")
+    if remain_days is not None:
+        exhaust = (end_dt + timedelta(days=int(remain_days))).strftime("%Y-%m-%d")
     return {
         "avg_kwh": round(avg_kwh, 2),
         "price": round(price, 4),
@@ -63,13 +90,7 @@ def forecast_from_days(balance: float, days: list[dict[str, Any]], price: float)
         "week_total": round(week_total, 2),
         "latest_date": latest,
         "exhaust_date": exhaust,
-        "days": [
-            {
-                "date": str(d.get("usage_date") or d.get("date") or ""),
-                "kwh": as_float(d.get("usage_kwh", d.get("total"))),
-            }
-            for d in ready
-        ],
+        "days": window,
     }
 
 
