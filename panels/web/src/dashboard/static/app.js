@@ -311,50 +311,46 @@ function cnMonthDay(isoDateTime, withTime = false) {
   return `${m}月${d}日`;
 }
 
-function buildPaceRing(remainPct, idealRemainPct) {
-  const size = 68;
+function buildPaceGauge(remainPct, idealRemainPct) {
+  const size = 46;
   const cx = size / 2;
   const cy = size / 2;
-  const r = 26;
+  const r = 18;
   const circ = 2 * Math.PI * r;
   const pct = remainPct == null ? 0 : Math.max(0, Math.min(100, Number(remainPct)));
   const dash = circ * (pct / 100);
-  const strokeColor = pct <= 0 ? "#b91c1c" : "#3f3f46";
+  const strokeColor = pct <= 0 ? "var(--danger)" : "var(--unicom)";
 
   // Radial tick marking where remaining % would sit on the ideal diagonal right now.
   let tickSvg = "";
   if (idealRemainPct != null) {
     const ideal = Math.max(0, Math.min(100, Number(idealRemainPct)));
     const rad = ((ideal / 100) * 360 - 90) * (Math.PI / 180);
-    const x1 = cx + (r - 4.4) * Math.cos(rad);
-    const y1 = cy + (r - 4.4) * Math.sin(rad);
-    const x2 = cx + (r + 4.4) * Math.cos(rad);
-    const y2 = cy + (r + 4.4) * Math.sin(rad);
+    const x1 = cx + (r - 4.2) * Math.cos(rad);
+    const y1 = cy + (r - 4.2) * Math.sin(rad);
+    const x2 = cx + (r + 4.2) * Math.cos(rad);
+    const y2 = cy + (r + 4.2) * Math.sin(rad);
     tickSvg = `<line class="pace-ring-tick" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" />`;
   }
 
   return `
-    <div class="pace-ring-wrap">
-      <svg class="pace-ring" viewBox="0 0 ${size} ${size}" role="img" aria-label="本月剩余 ${Math.round(pct)}%">
-        <circle class="pace-ring-track" cx="${cx}" cy="${cy}" r="${r}" />
-        ${
-          pct > 0
-            ? `<circle
-                class="pace-ring-arc"
-                cx="${cx}"
-                cy="${cy}"
-                r="${r}"
-                stroke="${strokeColor}"
-                stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}"
-                transform="rotate(-90 ${cx} ${cy})"
-              />`
-            : ""
-        }
-        ${tickSvg}
-        <text class="pace-ring-val tabular" x="${cx}" y="${cy + 0.5}" text-anchor="middle" dominant-baseline="central">${remainPct == null ? "--" : `${Math.round(pct)}%`}</text>
-      </svg>
-      <span class="pace-ring-label">本月</span>
-    </div>
+    <svg class="pace-gauge" viewBox="0 0 ${size} ${size}" aria-hidden="true">
+      <circle class="pace-ring-track" cx="${cx}" cy="${cy}" r="${r}" />
+      ${
+        pct > 0
+          ? `<circle
+              class="pace-ring-arc"
+              cx="${cx}"
+              cy="${cy}"
+              r="${r}"
+              stroke="${strokeColor}"
+              stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}"
+              transform="rotate(-90 ${cx} ${cy})"
+            />`
+          : ""
+      }
+      ${tickSvg}
+    </svg>
   `;
 }
 
@@ -476,35 +472,47 @@ function renderUnicom(unicom) {
   const title = unicom.package_name || "通用流量";
   const balance = Number(unicom.balance_yuan || 0);
   const resetText = cnMonthDay(cycle.reset_at || "", true);
+  const remainPct = cycle.remain_pct;
+  const pctHtml =
+    remainPct == null
+      ? `<span class="stat-big muted">--</span>`
+      : `<span class="stat-big tabular">${Math.round(Number(remainPct))}</span><span class="stat-unit">%</span>`;
 
   let paceText = "";
-  if (cycle.remain_pct != null && cycle.remain_pct <= 0) {
+  if (remainPct != null && remainPct <= 0) {
     paceText = "本月已用完";
   } else if (cycle.will_exhaust_early && cycle.exhaust_at) {
     paceText = `按此速度，预计 ${cnMonthDay(cycle.exhaust_at)} 用完`;
-  } else if (cycle.projected_end_remain_pct != null && cycle.remain_pct != null) {
+  } else if (cycle.projected_end_remain_pct != null && remainPct != null) {
     paceText = `按此速度，本月够用`;
   } else {
     paceText = "暂无消耗速率";
   }
 
   const subtitle = [resetText ? `重置于 ${resetText}` : "", paceText].filter(Boolean).join(" · ");
+  const toneClass = remainPct != null && remainPct <= 0 ? "danger" : cycle.will_exhaust_early ? "warn" : "blue";
 
   board.innerHTML = `
-    <article class="unicom-card pace-card">
-      <div class="pace-head">
-        <div class="pace-info">
-          <h3 class="pace-title">${esc(title)}</h3>
-          <p class="pace-sub tabular">${esc(subtitle)}</p>
-        </div>
-        <div class="pace-right">
-          ${buildPaceRing(cycle.remain_pct, cycle.ideal_remain_pct)}
-          <div class="stat stat-balance pace-balance">
-            <span class="stat-label">余额</span>
-            <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
+    <article class="unicom-card pace-card ${toneClass}">
+      <div class="pace-top">
+        <span class="pace-plan">${esc(title)}</span>
+        <span class="pace-sub tabular">${esc(subtitle)}</span>
+      </div>
+
+      <div class="power-stats pace-stats">
+        <div class="pace-remain-group">
+          ${buildPaceGauge(remainPct, cycle.ideal_remain_pct)}
+          <div class="stat stat-pace">
+            <span class="stat-label">本月流量剩余</span>
+            <span class="stat-value">${pctHtml}</span>
           </div>
         </div>
+        <div class="stat stat-balance">
+          <span class="stat-label">余额</span>
+          <span class="stat-value"><span class="stat-big tabular">${esc(money(balance))}</span></span>
+        </div>
       </div>
+
       ${buildMonthlyPaceChart(cycle)}
     </article>
   `;

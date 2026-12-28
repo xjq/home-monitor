@@ -454,86 +454,79 @@ body {
 .pace-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+  --tone: var(--unicom);
 }
 
-.pace-head {
+.pace-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--tone);
+}
+
+.pace-card.warn { --tone: var(--warn); }
+.pace-card.danger { --tone: var(--danger); }
+
+.pace-top {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-}
-
-.pace-right {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-}
-
-.pace-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding-top: 2px;
-}
-
-.pace-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  color: var(--text);
-}
-
-.pace-sub {
-  margin: 0;
-  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
   color: var(--text-muted);
 }
 
-.pace-ring-wrap {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+.pace-plan {
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
-.pace-ring {
-  width: 58px;
-  height: 58px;
+.pace-sub {
+  color: var(--text-muted);
+}
+
+.pace-stats {
+  align-items: center;
+}
+
+.pace-remain-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pace-gauge {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
   display: block;
 }
 
 .pace-ring-track {
   fill: none;
-  stroke: rgba(28, 25, 23, 0.1);
-  stroke-width: 5.5;
+  stroke: rgba(28, 25, 23, 0.09);
+  stroke-width: 4.5;
 }
 
 .pace-ring-arc {
   fill: none;
-  stroke-width: 5.5;
+  stroke-width: 4.5;
   stroke-linecap: round;
 }
 
 .pace-ring-tick {
   stroke: var(--text-muted);
-  stroke-width: 1.7;
+  stroke-width: 1.6;
   stroke-linecap: round;
 }
 
-.pace-ring-val {
-  font-size: 14px;
-  font-weight: 650;
-  fill: var(--text-secondary);
-}
-
-.pace-ring-label {
-  font-size: 11.5px;
-  color: var(--text-muted);
+.stat-pace .stat-big {
+  color: var(--tone);
 }
 
 .pace-chart-grid {
@@ -650,27 +643,13 @@ body {
     font-size: 14px;
   }
 
-  .pace-head {
-    flex-direction: column;
-    gap: 12px;
+  .pace-gauge {
+    width: 40px;
+    height: 40px;
   }
 
-  .pace-right {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .pace-title {
-    font-size: 16px;
-  }
-
-  .pace-sub {
-    font-size: 13px;
-  }
-
-  .pace-ring {
-    width: 54px;
-    height: 54px;
+  .pace-remain-group {
+    gap: 10px;
   }
 
   .pace-yaxis,
