@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="家庭监控纯只读看板：同屏直观展示全屋电费余额、近 7 日用电趋势、联通话费与流量余量。" />
+    <title>家庭监控 · 电量与话费流量</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%230f766e'/%3E%3Cpath d='M6 13.5L14 7l8 6.5M8.5 12v8.5h11V12' fill='none' stroke='%23f0fdfa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar" id="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M4.5 13.2L14 5.5l9.5 7.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M7 11.8v9.7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-9.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M10.5 17.5h2.1l1.2-2.8 1.5 4.2 1.2-1.4h1.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <h1>家庭监控</h1>
+            <p class="subtitle" id="subtitle">电量与联通话费流量一览 · 每小时自动刷新</p>
+          </div>
+        </div>
+        <div class="sync-strip" id="sync-strip" aria-label="数据源同步状态"></div>
+      </header>
+
+      <section class="alerts-stack" id="alerts-stack" aria-label="重点提醒" hidden></section>
+
+      <main class="dashboard-main">
+        <section class="domain-section" id="power-section" aria-labelledby="power-heading">
+          <div class="section-head">
+            <div class="section-title-group">
+              <span class="section-icon icon-power" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M13 2L4.5 13.5H12L11 22L19.5 10.5H12L13 2Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <div>
+                <h2 id="power-heading">家庭电量</h2>
+                <p class="section-desc" id="power-meta">全屋户号同屏展示 · 依据近 7 个有效用电日估算续航</p>
+              </div>
+            </div>
+            <div class="section-summary" id="power-summary"></div>
+          </div>
+          <div class="households-grid" id="households-grid">
+            <div class="loading-card">正在读取电量数据…</div>
+          </div>
+        </section>
+
+        <section class="domain-section" id="unicom-section" aria-labelledby="unicom-heading">
+          <div class="section-head">
+            <div class="section-title-group">
+              <span class="section-icon icon-unicom" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4.9 19.1A10 10 0 0 1 19.1 4.9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                  <path d="M8.5 15.5a5 5 0 0 1 7-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                  <circle cx="12" cy="12" r="1.7" fill="currentColor" />
+                  <path d="M12 13.7V21" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                  <path d="M9 21h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                </svg>
+              </span>
+              <div>
+                <h2 id="unicom-heading">联通话费与流量</h2>
+                <p class="section-desc" id="unicom-meta">话费余额、通用流量续航与套餐余量</p>
+              </div>
+            </div>
+            <div class="section-summary" id="unicom-summary"></div>
+          </div>
+          <div class="unicom-board" id="unicom-board">
+            <div class="loading-card">正在读取联通数据…</div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="page-footer">
+        <span>采集任务每日 08:00 自动执行 · 看板每小时自动更新</span>
+        <span id="footer-updated">等待同步</span>
+      </footer>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

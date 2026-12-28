@@ -10,8 +10,12 @@
 
 ## 电量监控
 
-电量监控的说明、方案、采集代码、面板和部署脚本都在 [metrics/home-power](metrics/home-power)。具体见 [metrics/home-power/AGENTS.md](metrics/home-power/AGENTS.md)。
+电量监控的说明、方案、采集代码和部署脚本都在 [metrics/home-power](metrics/home-power)。具体见 [metrics/home-power/AGENTS.md](metrics/home-power/AGENTS.md)。
 
 ## 联通话费和流量监控
 
-联通话费和流量监控的说明、方案、采集代码、面板和部署脚本都在 [metrics/unicom-bill](metrics/unicom-bill)。具体见 [metrics/unicom-bill/AGENTS.md](metrics/unicom-bill/AGENTS.md)。
+联通话费和流量监控的说明、方案、采集代码和部署脚本都在 [metrics/unicom-bill](metrics/unicom-bill)。具体见 [metrics/unicom-bill/AGENTS.md](metrics/unicom-bill/AGENTS.md)。
+
+## 网页聚合看板
+
+网页只读看板聚合电量和联通两个数据源，位于 [panels/web](panels/web)。具体见 [panels/web/AGENTS.md](panels/web/AGENTS.md)。

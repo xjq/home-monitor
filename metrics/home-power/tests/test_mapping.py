@@ -9,7 +9,6 @@ from home_monitor.mapping import (
     records_from_state,
     sanitize_error,
 )
-from home_monitor.panel import build_panel
 from home_monitor.sls import MemoryLogStore
 from home_monitor.timeutil import day_start_unix, month_start_unix
 
@@ -119,19 +118,20 @@ def test_empty_accounts_means_login_expired():
     assert errors[0]["login_expired"] is True
 
 
-def test_panel_from_memory_store():
+def test_memory_store_roundtrip():
     store = MemoryLogStore()
     records, _, _ = records_from_state(
         SAMPLE_STATE, collected_at=datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING)
     )
     store.put(records)
+    now = int(datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING).timestamp())
     store.put(
         [
             fetch_log_record(
                 run_id="abc",
                 status="success",
                 stage="done",
-                ingested_at=int(datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING).timestamp()),
+                ingested_at=now,
                 household_count=1,
                 balance_written=1,
                 daily_written=3,
@@ -139,7 +139,7 @@ def test_panel_from_memory_store():
             )
         ]
     )
-    panel = build_panel(store, now=int(datetime(2026, 12, 28, 2, 0, tzinfo=BEIJING).timestamp()))
-    assert panel["fetch"]["status"] == "success"
-    assert panel["households"][0]["cons_no_tail"] == "292065"
-    assert panel["households"][0]["balance_yuan"] == 90.78
+    rows = store.query("event_type: balance", now - 3600, now + 60)
+    assert len(rows) == 1
+    assert rows[0]["cons_no_tail"] == "292065"
+    assert rows[0]["balance_yuan"] == 90.78

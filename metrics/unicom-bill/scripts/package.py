@@ -68,8 +68,6 @@ def package(name: str, handler_file: str) -> Path:
     install_deps(work)
     copy_tree(SRC / "unicom_monitor", work / "unicom_monitor")
     shutil.copy2(SRC / handler_file, work / handler_file)
-    if name == "dashboard":
-        copy_tree(SRC / "dashboard", work / "dashboard")
     archive = DIST / f"{name}.zip"
     zip_dir(work, archive)
     print(f"packed {archive} ({archive.stat().st_size} bytes)")
@@ -79,7 +77,6 @@ def package(name: str, handler_file: str) -> Path:
 def main() -> None:
     DIST.mkdir(exist_ok=True)
     package("collector", "collector_handler.py")
-    package("dashboard", "dashboard_handler.py")
 
 
 if __name__ == "__main__":

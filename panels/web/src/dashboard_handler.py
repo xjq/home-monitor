@@ -1,18 +1,15 @@
-import base64
 import json
 import os
 import sys
 from pathlib import Path
-from urllib.parse import parse_qs
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from unicom_monitor.login_session import complete_captcha, start_login, verify_sms  # noqa: E402
-from unicom_monitor.mapping import sanitize_error  # noqa: E402
-from unicom_monitor.panel import build_panel  # noqa: E402
-from unicom_monitor.store_factory import make_log_store  # noqa: E402
+from web_panel.aggregator import build_panel  # noqa: E402
+from web_panel.power import sanitize_error  # noqa: E402
+from web_panel.store_factory import make_log_stores  # noqa: E402
 
 STATIC_DIR = ROOT / "dashboard" / "static"
 TOKEN = os.environ.get("DASHBOARD_TOKEN", "")
@@ -37,7 +34,7 @@ def _is_https(event: dict) -> bool:
 
 
 def _is_public_static(path: str) -> bool:
-    return path in ("/app.js", "/style.css") or path.endswith((".js", ".css"))
+    return path in ("/app.js", "/style.css") or path.endswith((".js", ".css", ".svg"))
 
 
 def _authorized(event: dict) -> bool:
@@ -56,20 +53,6 @@ def _authorized(event: dict) -> bool:
     return False
 
 
-def _body(event: dict) -> dict:
-    raw = event.get("body") or ""
-    if event.get("isBase64Encoded"):
-        raw = base64.b64decode(raw).decode("utf-8")
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-        return data if isinstance(data, dict) else {}
-    except json.JSONDecodeError:
-        parsed = parse_qs(raw)
-        return {k: v[0] for k, v in parsed.items()}
-
-
 def _response(status: int, body, content_type: str = "application/json; charset=utf-8", extra_headers: dict | None = None):
     headers = {
         "Content-Type": content_type,
@@ -79,7 +62,12 @@ def _response(status: int, body, content_type: str = "application/json; charset=
     if extra_headers:
         headers.update(extra_headers)
     payload = json.dumps(body, ensure_ascii=False) if isinstance(body, (dict, list)) else body
-    return {"statusCode": status, "headers": headers, "isBase64Encoded": False, "body": payload}
+    return {
+        "statusCode": status,
+        "headers": headers,
+        "isBase64Encoded": False,
+        "body": payload,
+    }
 
 
 def _static(path: str):
@@ -89,12 +77,14 @@ def _static(path: str):
         return _response(404, {"error": "not found"})
     if not target.exists() or not target.is_file():
         return _response(404, {"error": "not found"})
+    suffix = target.suffix.lower()
     types = {
         ".html": "text/html; charset=utf-8",
         ".js": "application/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8",
+        ".svg": "image/svg+xml",
     }
-    return _response(200, target.read_text(encoding="utf-8"), types.get(target.suffix.lower(), "text/plain; charset=utf-8"))
+    return _response(200, target.read_text(encoding="utf-8"), types.get(suffix, "text/plain; charset=utf-8"))
 
 
 def handler(event, context):
@@ -118,7 +108,8 @@ def handler(event, context):
             return _response(401, {"error": "未授权"})
         return _response(
             401,
-            "<!doctype html><meta charset='utf-8'><title>需要访问口令</title><p>请在地址后加上 ?token=访问口令</p>",
+            "<!doctype html><meta charset='utf-8'><title>需要访问口令</title>"
+            "<p>请在地址后加上 ?token=访问口令</p>",
             "text/html; charset=utf-8",
         )
 
@@ -129,30 +120,8 @@ def handler(event, context):
 
     try:
         if path == "/api/panel" and method == "GET":
-            return _response(200, build_panel(make_log_store(context)), extra_headers=extra)
-        if path == "/api/login/start" and method == "POST":
-            phone = str(_body(event).get("phone") or "").strip()
-            return _response(200, start_login(phone, context), extra_headers=extra)
-        if path == "/api/login/captcha" and method == "POST":
-            body = _body(event)
-            result = complete_captcha(
-                ticket=str(body.get("ticket") or ""),
-                rand_str=str(body.get("rand_str") or body.get("randstr") or ""),
-                result_token=str(body.get("result_token") or ""),
-                context=context,
-            )
-            return _response(200, result, extra_headers=extra)
-        if path == "/api/login/verify" and method == "POST":
-            body = _body(event)
-            phone = str(body.get("phone") or "").strip()
-            code = str(body.get("code") or "").strip()
-            if not code:
-                return _response(400, {"error": "缺少验证码"})
-            result = verify_sms(phone, code, context)
-            from unicom_monitor.collector import collect_once
-
-            collect_once(context)
-            return _response(200, result, extra_headers=extra)
+            power_store, unicom_store = make_log_stores(context)
+            return _response(200, build_panel(power_store, unicom_store), extra_headers=extra)
         if method == "GET":
             resp = _static(path)
             if extra and isinstance(resp, dict):
