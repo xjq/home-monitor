@@ -115,7 +115,24 @@ def ensure_oss(ak: str, sk: str, region: str, bucket: str) -> None:
     b.put_bucket_encryption(oss2.models.ServerSideEncryptionRule("AES256"))
 
 
+def _is_not_found(exc: Exception) -> bool:
+    code = str(getattr(exc, "code", "") or "")
+    text = str(exc)
+    return "EntityNotExist" in code or "EntityNotExist" in text or "code: 404" in text
+
+
+def _is_no_permission(exc: Exception) -> bool:
+    code = str(getattr(exc, "code", "") or "")
+    text = str(exc)
+    return "NoPermission" in code or "NoPermission" in text or "Forbidden" in code
+
+
 def ensure_role(ak: str, sk: str, role_name: str, project: str, logstore: str, bucket: str, region: str, account_id: str) -> str:
+    role_arn = f"acs:ram::{account_id}:role/{role_name}"
+    if env("SKIP_ENSURE_ROLE") == "1":
+        print(f"skipping RAM role management, using {role_arn}")
+        return role_arn
+
     from alibabacloud_ram20150501.client import Client as RamClient
     from alibabacloud_ram20150501 import models as ram_models
     from alibabacloud_tea_util import models as util_models
@@ -135,7 +152,12 @@ def ensure_role(ak: str, sk: str, role_name: str, project: str, logstore: str, b
     try:
         client.get_role_with_options(ram_models.GetRoleRequest(role_name=role_name), runtime)
         print(f"RAM role exists: {role_name}")
-    except Exception:
+    except Exception as exc:
+        if _is_no_permission(exc):
+            print(f"no RAM permission for ram:GetRole, assuming existing role {role_arn}")
+            return role_arn
+        if not _is_not_found(exc):
+            raise
         client.create_role_with_options(
             ram_models.CreateRoleRequest(
                 role_name=role_name,
@@ -171,7 +193,12 @@ def ensure_role(ak: str, sk: str, role_name: str, project: str, logstore: str, b
             ram_models.GetPolicyRequest(policy_type="Custom", policy_name=policy_name),
             runtime,
         )
-    except Exception:
+    except Exception as exc:
+        if _is_no_permission(exc):
+            print(f"no RAM permission for ram:GetPolicy, skipping policy check for {policy_name}")
+            return role_arn
+        if not _is_not_found(exc):
+            raise
         client.create_policy_with_options(
             ram_models.CreatePolicyRequest(
                 policy_name=policy_name,
@@ -192,7 +219,7 @@ def ensure_role(ak: str, sk: str, role_name: str, project: str, logstore: str, b
     except Exception as exc:
         if "EntityAlreadyExists" not in str(exc) and "already" not in str(exc).lower():
             print(f"attach policy note: {exc}")
-    return f"acs:ram::{account_id}:role/{role_name}"
+    return role_arn
 
 
 def fc_client(ak: str, sk: str, region: str):
