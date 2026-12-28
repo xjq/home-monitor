@@ -2,6 +2,12 @@
 
 做一个家庭监控项目：从不同数据源接入数据，用阿里云 SLS 存储数据，通过不同终端展示数据。
 
+## 约定
+
+- 每个 metric 对应一个 FC 函数。
+- 每种面板聚合多个 metric，也对应一个 FC 函数或一个 App。
+- 对文档的修改可以直接推送到主分支；对代码的修改需要走 PR。
+
 ## 电量监控
 
 电量监控的说明、方案、采集代码、面板和部署脚本都在 [metrics/home-power](metrics/home-power)。具体见 [metrics/home-power/AGENTS.md](metrics/home-power/AGENTS.md)。
