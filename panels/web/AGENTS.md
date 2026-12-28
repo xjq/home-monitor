@@ -1,6 +1,6 @@
 # 家庭监控网页看板
 
-本目录是独立的只读网页聚合看板，聚合多个 metric 的 SLS 数据并在同一页面直观展示，对应一个独立的 FC 函数。项目总览见仓库根目录 [AGENTS.md](../../AGENTS.md)。
+本目录是独立的只读网页聚合看板，聚合多个 metric 的 SLS 数据并在同一页面直观展示，对应一个独立的 FC 函数。共用云资源与自动部署规则见仓库根目录 [AGENTS.md](../../AGENTS.md)。
 
 ## 聚合数据源
 
@@ -31,6 +31,28 @@ python3 scripts/local_dashboard.py
 
 ## 部署到阿里云
 
+### 当前部署信息
+
+| 项目 | 值 |
+|---|---|
+| FC 函数名 | `home-monitor-web-panel`（手动部署可用 `FC_DASHBOARD` 覆盖） |
+| 权限范围 | 仅申请对应 SLS Logstore 只读权限，不读写 OSS |
+| 访问方式 | 已备案自定义域名（避免 FC 默认 `*.fcapp.run` 域名在浏览器里触发下载）；带访问口令 |
+
+### 自动部署（GitHub Actions）
+
+- 变更 `panels/web/**`（忽略 `*.md`）的 PR 合并到 `main` 后，自动触发 `deploy-web-panel` job。
+- 也可以在 GitHub Actions 页面手动触发 `workflow_dispatch`，选择 `target: web-panel`。
+- 构建依赖：Python 3.12。
+- 专属配置（共用配置见根目录 [AGENTS.md](../../AGENTS.md#4-共用打包与自动部署)）：
+  - **Secret（可选）**：`DASHBOARD_TOKEN`（网页看板访问口令；未设置时会保留已有 FC 函数中的口令，不在更新时重置）
+  - **Variables（可选）**：
+    - `FC_WEB_PANEL`（默认 `home-monitor-web-panel`，传给 `deploy.py` 的 `FC_DASHBOARD`）
+    - `POWER_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
+    - `UNICOM_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
+
+### 手动部署
+
 ```bash
 cd panels/web
 export ALIBABA_CLOUD_ACCESS_KEY_ID=...
@@ -42,4 +64,4 @@ python3 scripts/package.py
 python3 scripts/deploy.py
 ```
 
-默认部署为 FC 函数 `home-monitor-web-panel`（可通过 `FC_DASHBOARD` 覆盖），仅申请对两个 SLS Logstore 的只读权限，不读写 OSS。面板默认带访问口令，不要把含 `?token=` 的完整地址发到公开场合。
+面板默认带访问口令，不要把含 `?token=` 的完整地址发到公开场合。
