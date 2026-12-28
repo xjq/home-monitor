@@ -18,12 +18,12 @@
 |---|---|
 | 地域 | `cn-hangzhou` |
 | SLS Project | `home-monitor-xjq` |
-| 电量 Logstore | `home-monitor-electric` |
+| 共用 Logstore | `home-monitor-metrics`（`metric: home-power`） |
 | OSS Bucket | `home-monitor-secret` |
 | 登录态对象 | `sgcc-state/state.tar.gz` |
 | 采集函数 | `home-power-collector`，每天 08:00（北京时间） |
 
-SLS Project 和 OSS Bucket 可以给其他 metric 复用。其他 metric 各自使用独立 Logstore。聚合看板单独部署为独立 FC 函数，详见 [panels/web/AGENTS.md](../../panels/web/AGENTS.md)。
+SLS Project、共用 Logstore（`home-monitor-metrics`，1 个 Shard，避免多 Logstore 产生额外的活跃 Shard 租用费）和 OSS Bucket 都给其他 metric 复用，各 metric 用 `metric` 字段区分数据。聚合看板单独部署为独立 FC 函数，详见 [panels/web/AGENTS.md](../../panels/web/AGENTS.md)。
 
 ## 2. 数据从哪来
 
@@ -90,7 +90,7 @@ python3 scripts/login.py --phone <手机号>
 
 ## 5. SLS 数据结构
 
-用 1 个标准型 Logstore，1 个 Shard。用 `event_type` 区分记录。SLS 只能追加，同一天数据被国网修正后可以再写一条，查询时取最新一条。
+所有 metric 共用 1 个标准型 Logstore（`home-monitor-metrics`），1 个 Shard。用 `metric` 区分不同监控项，用 `event_type` 区分记录。SLS 只能追加，同一天数据被国网修正后可以再写一条，查询时取最新一条。部署脚本更新索引时按字段增量合并。
 
 不存完整手机号、完整户号、登录令牌。
 
@@ -98,6 +98,7 @@ python3 scripts/login.py --phone <手机号>
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
+| `metric` | text | 固定 `home-power` |
 | `event_type` | text | `balance` / `daily_usage` / `monthly_bill` / `fetch_log` |
 | `household_id` | text | 户号摘要 |
 | `cons_no_tail` | text | 户号尾号 |
@@ -194,7 +195,7 @@ python3 scripts/login.py --phone <手机号>
 查询最近一次取数：
 
 ```sql
-event_type: fetch_log and stage: done |
+metric: home-power and event_type: fetch_log and stage: done |
 SELECT status, household_count, balance_written, daily_written, error_code, error_message, duration_ms
 FROM log
 ORDER BY __time__ DESC

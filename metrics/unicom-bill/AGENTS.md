@@ -4,7 +4,7 @@
 
 用联通 App 登录接口读取话费余额和套餐余量，由函数计算每天取数一次，写入阿里云 SLS。
 
-与电量监控共用 SLS Project `home-monitor-xjq` 和 OSS Bucket `home-monitor-secret`。联通监控使用 Logstore `home-monitor-unicom`，登录态对象前缀 `unicom-state`。
+与电量监控共用 SLS Project `home-monitor-xjq`、共用 Logstore `home-monitor-metrics`（1 个 Shard，通过 `metric: unicom-bill` 区分）和 OSS Bucket `home-monitor-secret`，登录态对象前缀 `unicom-state`。
 
 ## 本地测试
 

@@ -7,7 +7,7 @@ from unicom_monitor.mapping import (
     sanitize_error,
     snapshot_from_payloads,
 )
-from unicom_monitor.sls import MemoryLogStore
+from unicom_monitor.sls import MemoryLogStore, logstore_name, merge_index_json
 
 BEIJING = timezone(timedelta(hours=8))
 
@@ -71,6 +71,7 @@ def test_snapshot_and_records_hide_full_phone() -> None:
     assert snapshot["exclusive_remain_gb"] == 100
     records, counts = records_from_snapshot(snapshot, datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING))
     assert counts == {"balance_written": 1, "usage_written": 1, "pack_written": 2}
+    assert all(r["metric"] == "unicom-bill" for r in records)
     dumped = str(records)
     assert "18600008046" not in dumped
     assert records[0]["phone_mask"] == "186****8046"
@@ -88,27 +89,57 @@ def test_memory_store_roundtrip() -> None:
     snapshot = snapshot_from_payloads(phone="18600008046", balance=SAMPLE_BALANCE, usage=SAMPLE_USAGE)
     store = MemoryLogStore()
     collected_at = datetime(2026, 12, 28, 3, 31, tzinfo=BEIJING)
+    collected_ts = int(collected_at.timestamp())
     records, counts = records_from_snapshot(snapshot, collected_at)
     store.put(records)
     from unicom_monitor.mapping import fetch_log_record
 
-    now = int(collected_at.timestamp())
+    now = collected_ts
     store.put(
         [
             fetch_log_record(
                 run_id="t1",
                 status="success",
                 stage="done",
-                ingested_at=now,
+                ingested_at=collected_ts,
                 snapshot=snapshot,
                 **counts,
-            )
+            ),
+            # Another metric in the same shared Logstore must not pollute unicom queries.
+            {
+                "metric": "home-power",
+                "event_type": "fetch_log",
+                "stage": "done",
+                "status": "failed",
+                "error_message": "power error",
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
+            {
+                "metric": "home-power",
+                "event_type": "balance",
+                "balance_yuan": 12.34,
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
         ]
     )
-    balances = store.query("event_type: balance", now - 3600, now + 60)
-    packs = store.query("event_type: resource_pack", now - 3600, now + 60)
+    balances = store.query("metric: unicom-bill and event_type: balance", now - 3600, now + 60)
+    packs = store.query("metric: unicom-bill and event_type: resource_pack", now - 3600, now + 60)
+    assert len(balances) == 1
     assert balances[0]["balance_yuan"] == 284.80
     assert len(packs) == 2
+
+
+def test_shared_logstore_default_and_index_merge() -> None:
+    assert logstore_name() == "home-monitor-metrics"
+    existing = {"line": {"token": [" "]}, "keys": {"household_id": {"type": "text"}, "metric": {"type": "text"}}}
+    desired = {"line": {"token": [" "]}, "keys": {"metric": {"type": "text"}, "phone_id": {"type": "text"}}}
+    merged, changed = merge_index_json(existing, desired)
+    assert changed is True
+    assert set(merged["keys"]) == {"household_id", "metric", "phone_id"}
+    _, changed_again = merge_index_json(merged, desired)
+    assert changed_again is False
 
 
 def test_sanitize_and_classify() -> None:

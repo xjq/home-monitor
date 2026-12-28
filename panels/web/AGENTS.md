@@ -4,12 +4,12 @@
 
 ## 聚合数据源
 
-| Metric | SLS Logstore（默认） | 展示内容 |
-|---|---|---|
-| 家庭电量 | `home-monitor-electric` | 全屋户号同屏平铺、余额、预估剩余天数环形图、近 7 有效日柱状图与日均参考线 |
-| 联通话费和流量 | `home-monitor-unicom` | 话费余额与本月消费占比、通用流量续航环形图、语音/短信余量、各流量包进度条 |
+| Metric | SLS Logstore（默认） | `metric` 过滤 | 展示内容 |
+|---|---|---|---|
+| 家庭电量 | `home-monitor-metrics` | `home-power` | 全屋户号同屏平铺、余额、预估剩余天数环形图、近 7 有效日柱状图与日均参考线 |
+| 联通话费和流量 | `home-monitor-metrics` | `unicom-bill` | 话费余额与本月消费占比、通用流量续航环形图、语音/短信余量、各流量包进度条 |
 
-所有数据源共用 SLS Project `home-monitor-xjq`。单个 Logstore 查询异常时仅在对应板块提示，不影响其他指标展示。
+所有数据源共用 SLS Project `home-monitor-xjq` 和共用 Logstore `home-monitor-metrics`，查询时按 `metric` 字段过滤。单个指标查询异常时仅在对应板块提示，不影响其他指标展示。
 
 ## 设计原则
 

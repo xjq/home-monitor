@@ -79,6 +79,7 @@ def seed() -> None:
     power_records = []
     for h in households:
         common = {
+            "metric": "home-power",
             "household_id": h["household_id"],
             "cons_no_tail": h["cons_no_tail"],
             "household_name": h["household_name"],
@@ -121,6 +122,7 @@ def seed() -> None:
         )
     power_records.append(
         {
+            "metric": "home-power",
             "event_type": "fetch_log",
             "stage": "done",
             "status": "success",
@@ -137,6 +139,7 @@ def seed() -> None:
 
     unicom_ts = int(datetime(2026, 12, 28, 8, 2, tzinfo=BEIJING).timestamp())
     unicom_common = {
+        "metric": "unicom-bill",
         "phone_id": "u8046",
         "phone_tail": "8046",
         "phone_mask": "186****8046",

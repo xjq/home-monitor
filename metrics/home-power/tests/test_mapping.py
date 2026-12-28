@@ -9,7 +9,7 @@ from home_monitor.mapping import (
     records_from_state,
     sanitize_error,
 )
-from home_monitor.sls import MemoryLogStore
+from home_monitor.sls import MemoryLogStore, logstore_name, merge_index_json
 from home_monitor.timeutil import day_start_unix, month_start_unix
 
 BEIJING = timezone(timedelta(hours=8))
@@ -71,6 +71,7 @@ def test_daily_time_is_beijing_midnight():
         today=datetime(2026, 12, 28, tzinfo=BEIJING),
     )
     assert rec["__time__"] == day_start_unix("2026-12-25")
+    assert rec["metric"] == "home-power"
     assert rec["data_status"] == "ready"
     assert rec["household_name"] == "户号尾号 292065"
     assert "住宅" not in rec["household_name"]
@@ -85,6 +86,7 @@ def test_records_from_state_and_sanitize():
     assert counts["balance_written"] == 1
     assert counts["daily_written"] == 3
     assert counts["bill_written"] == 1
+    assert all(r["metric"] == "home-power" for r in records)
     bill = [r for r in records if r["event_type"] == "monthly_bill"][0]
     assert bill["__time__"] == month_start_unix("2026-11")
     assert bill["avg_price"] == round(106.97 / 226, 4)
@@ -120,26 +122,56 @@ def test_empty_accounts_means_login_expired():
 
 def test_memory_store_roundtrip():
     store = MemoryLogStore()
+    collected_ts = int(datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING).timestamp())
     records, _, _ = records_from_state(
         SAMPLE_STATE, collected_at=datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING)
     )
     store.put(records)
-    now = int(datetime(2026, 12, 28, 1, 46, tzinfo=BEIJING).timestamp())
+    now = collected_ts
     store.put(
         [
             fetch_log_record(
                 run_id="abc",
                 status="success",
                 stage="done",
-                ingested_at=now,
+                ingested_at=collected_ts,
                 household_count=1,
                 balance_written=1,
                 daily_written=3,
                 bill_written=1,
-            )
+            ),
+            # Another metric in the same shared Logstore must not pollute power queries.
+            {
+                "metric": "unicom-bill",
+                "event_type": "fetch_log",
+                "stage": "done",
+                "status": "failed",
+                "error_message": "unicom error",
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
+            {
+                "metric": "unicom-bill",
+                "event_type": "balance",
+                "household_id": "aabbccddeeff0011",
+                "balance_yuan": 999.99,
+                "__time__": collected_ts + 60,
+                "ingested_at": collected_ts + 60,
+            },
         ]
     )
-    rows = store.query("event_type: balance", now - 3600, now + 60)
+    rows = store.query("metric: home-power and event_type: balance", now - 3600, now + 60)
     assert len(rows) == 1
     assert rows[0]["cons_no_tail"] == "292065"
     assert rows[0]["balance_yuan"] == 90.78
+
+
+def test_shared_logstore_default_and_index_merge():
+    assert logstore_name() == "home-monitor-metrics"
+    existing = {"line": {"token": [" "]}, "keys": {"phone_id": {"type": "text"}, "metric": {"type": "text"}}}
+    desired = {"line": {"token": [" "]}, "keys": {"metric": {"type": "text"}, "household_id": {"type": "text"}}}
+    merged, changed = merge_index_json(existing, desired)
+    assert changed is True
+    assert set(merged["keys"]) == {"phone_id", "metric", "household_id"}
+    _, changed_again = merge_index_json(merged, desired)
+    assert changed_again is False

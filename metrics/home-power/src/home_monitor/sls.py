@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import copy
 import os
 from typing import Any, Iterable
 
 INDEX_KEYS = {
+    "metric": "text",
     "event_type": "text",
     "household_id": "text",
     "cons_no_tail": "text",
@@ -52,7 +54,7 @@ def project_name() -> str:
 
 
 def logstore_name() -> str:
-    return os.environ.get("SLS_LOGSTORE", "home-monitor-electric")
+    return os.environ.get("SLS_LOGSTORE", "home-monitor-metrics")
 
 
 def region_name() -> str:
@@ -159,3 +161,23 @@ def build_index_config() -> Any:
     for name, kind in INDEX_KEYS.items():
         keys[name] = IndexKeyConfig([",", ":", " "], False, kind, doc_value=True)
     return IndexConfig(ttl=365, line_config=line, key_config_list=keys)
+
+
+def merge_index_json(existing: dict[str, Any] | None, desired: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """Merge desired index keys into existing index JSON without dropping other metrics' keys."""
+    if not existing:
+        return copy.deepcopy(desired), True
+    merged = copy.deepcopy(existing)
+    changed = False
+    if "line" not in merged and "line" in desired:
+        merged["line"] = copy.deepcopy(desired["line"])
+        changed = True
+    keys = merged.get("keys")
+    if not isinstance(keys, dict):
+        keys = {}
+        merged["keys"] = keys
+    for name, spec in (desired.get("keys") or {}).items():
+        if name not in keys:
+            keys[name] = copy.deepcopy(spec)
+            changed = True
+    return merged, changed

@@ -17,10 +17,11 @@ def _seed_stores():
     now = int(datetime(2026, 12, 28, 8, 5, tzinfo=BEIJING).timestamp())
     ts = int(datetime(2026, 12, 28, 8, 1, tzinfo=BEIJING).timestamp())
 
-    power_store = MemoryLogStore()
-    power_store.put(
+    shared_store = MemoryLogStore()
+    shared_store.put(
         [
             {
+                "metric": "home-power",
                 "event_type": "balance",
                 "__time__": ts,
                 "ingested_at": ts,
@@ -31,6 +32,7 @@ def _seed_stores():
                 "avg_price": 0.4733,
             },
             {
+                "metric": "home-power",
                 "event_type": "daily_usage",
                 "__time__": int(datetime(2026, 12, 24, tzinfo=BEIJING).timestamp()),
                 "ingested_at": ts,
@@ -42,6 +44,7 @@ def _seed_stores():
                 "data_status": "ready",
             },
             {
+                "metric": "home-power",
                 "event_type": "daily_usage",
                 "__time__": int(datetime(2026, 12, 25, tzinfo=BEIJING).timestamp()),
                 "ingested_at": ts,
@@ -53,6 +56,7 @@ def _seed_stores():
                 "data_status": "ready",
             },
             {
+                "metric": "home-power",
                 "event_type": "monthly_bill",
                 "__time__": int(datetime(2026, 11, 1, tzinfo=BEIJING).timestamp()),
                 "ingested_at": ts,
@@ -65,6 +69,7 @@ def _seed_stores():
                 "avg_price": 0.4733,
             },
             {
+                "metric": "home-power",
                 "event_type": "fetch_log",
                 "stage": "done",
                 "status": "success",
@@ -74,13 +79,8 @@ def _seed_stores():
                 "balance_written": 1,
                 "daily_written": 2,
             },
-        ]
-    )
-
-    unicom_store = MemoryLogStore()
-    unicom_store.put(
-        [
             {
+                "metric": "unicom-bill",
                 "event_type": "balance",
                 "__time__": ts,
                 "ingested_at": ts,
@@ -93,6 +93,7 @@ def _seed_stores():
                 "owed_yuan": 0,
             },
             {
+                "metric": "unicom-bill",
                 "event_type": "usage_snapshot",
                 "__time__": ts,
                 "ingested_at": ts,
@@ -109,6 +110,7 @@ def _seed_stores():
                 "flow_warn": 1,
             },
             {
+                "metric": "unicom-bill",
                 "event_type": "resource_pack",
                 "__time__": ts,
                 "ingested_at": ts,
@@ -122,6 +124,7 @@ def _seed_stores():
                 "unlimited": 0,
             },
             {
+                "metric": "unicom-bill",
                 "event_type": "fetch_log",
                 "stage": "done",
                 "status": "success",
@@ -130,7 +133,7 @@ def _seed_stores():
             },
         ]
     )
-    return power_store, unicom_store, now
+    return shared_store, shared_store, now
 
 
 def test_build_panel_aggregates_power_and_unicom():

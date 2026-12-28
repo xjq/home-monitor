@@ -7,6 +7,7 @@ from typing import Any
 
 from home_monitor.timeutil import BEIJING, day_start_unix, month_start_unix, now_beijing, unix_seconds
 
+METRIC = "home-power"
 SOURCE = "sgcc-power"
 PENDING_DAYS = 2
 PHONE_RE = re.compile(r"1\d{10}")
@@ -82,6 +83,7 @@ def common_fields(
     account = account or {}
     tail = str(household.get("cons_no_tail") or "")
     return {
+        "metric": METRIC,
         "household_id": household_id_of(household) if household else "",
         "cons_no_tail": tail,
         "household_name": display_name(household) if household else "",

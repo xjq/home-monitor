@@ -13,12 +13,16 @@ def project_name() -> str:
     return os.environ.get("SLS_PROJECT", "home-monitor-xjq")
 
 
+def shared_logstore_name() -> str:
+    return os.environ.get("SLS_LOGSTORE") or "home-monitor-metrics"
+
+
 def power_logstore_name() -> str:
-    return os.environ.get("POWER_SLS_LOGSTORE") or os.environ.get("SLS_LOGSTORE_POWER") or "home-monitor-electric"
+    return os.environ.get("POWER_SLS_LOGSTORE") or os.environ.get("SLS_LOGSTORE_POWER") or shared_logstore_name()
 
 
 def unicom_logstore_name() -> str:
-    return os.environ.get("UNICOM_SLS_LOGSTORE") or os.environ.get("SLS_LOGSTORE_UNICOM") or "home-monitor-unicom"
+    return os.environ.get("UNICOM_SLS_LOGSTORE") or os.environ.get("SLS_LOGSTORE_UNICOM") or shared_logstore_name()
 
 
 def region_name() -> str:

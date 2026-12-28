@@ -251,13 +251,15 @@ def main() -> None:
     region = env("ALIYUN_REGION", "cn-hangzhou")
     account_id = get_account_id(ak, sk)
     project = env("SLS_PROJECT", "home-monitor-xjq")
-    power_logstore = env("POWER_SLS_LOGSTORE", "home-monitor-electric")
-    unicom_logstore = env("UNICOM_SLS_LOGSTORE", "home-monitor-unicom")
+    shared_logstore = env("SLS_LOGSTORE", "home-monitor-metrics")
+    power_logstore = env("POWER_SLS_LOGSTORE", shared_logstore)
+    unicom_logstore = env("UNICOM_SLS_LOGSTORE", shared_logstore)
     role_name = env("FC_ROLE_NAME", "home-monitor-fc")
     dashboard_name = env("FC_DASHBOARD", "home-monitor-web-panel")
 
     print(f"account={account_id} region={region}")
-    role_arn = ensure_role(ak, sk, role_name, project, [power_logstore, unicom_logstore], region, account_id)
+    logstores = list(dict.fromkeys([power_logstore, unicom_logstore]))
+    role_arn = ensure_role(ak, sk, role_name, project, logstores, region, account_id)
 
     dashboard_zip = ROOT / "dist" / "dashboard.zip"
     if not dashboard_zip.exists():
@@ -269,6 +271,7 @@ def main() -> None:
     env_vars = {
         "ALIYUN_REGION": region,
         "SLS_PROJECT": project,
+        "SLS_LOGSTORE": shared_logstore,
         "POWER_SLS_LOGSTORE": power_logstore,
         "UNICOM_SLS_LOGSTORE": unicom_logstore,
         "TZ": "Asia/Shanghai",
