@@ -274,18 +274,21 @@ function buildSevenDayChart(days, avgKwh, chartId) {
   const bars = days
     .map((day, idx) => {
       const val = Number(day.kwh || 0);
+      const isZero = val <= 0;
       const isPeak = val === peakVal && peakVal > 0 && days.length > 1;
-      const barH = Math.max(4, (val / maxVal) * plotH);
+      const barH = isZero ? 2 : Math.max(4, (val / maxVal) * plotH);
       const cx = padLeft + slotW * idx + slotW / 2;
       const x = cx - barW / 2;
       const y = padTop + plotH - barH;
-      const fill = isPeak ? `url(#peak-${chartId})` : `url(#bar-${chartId})`;
+      const fill = isZero ? "rgba(28, 25, 23, 0.14)" : isPeak ? `url(#peak-${chartId})` : `url(#bar-${chartId})`;
+      const rx = isZero ? 1 : 5.5;
+      const valClass = isPeak ? "is-peak" : isZero ? "is-zero" : "";
 
       return `
         <g class="bar-group">
           <title>${esc(day.date)}：${val.toFixed(2)} kWh</title>
-          <rect class="bar-rect" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="5.5" fill="${fill}" />
-          <text class="bar-val tabular ${isPeak ? "is-peak" : ""}" x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle">${val.toFixed(1)}</text>
+          <rect class="bar-rect" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="${rx}" fill="${fill}" />
+          <text class="bar-val tabular ${valClass}" x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle">${val.toFixed(1)}</text>
           <text class="axis-tick tabular" x="${cx.toFixed(1)}" y="${height - 6}" text-anchor="middle">${esc(shortDate(day.date))}</text>
         </g>
       `;

@@ -1,6 +1,6 @@
 # 家庭电量监控
 
-本目录是电量监控的说明、采集代码和部署脚本。项目总览见仓库根目录 [AGENTS.md](../../AGENTS.md)，聚合展示看板见 [panels/web](../../panels/web/AGENTS.md)。
+本目录是电量监控的说明、采集代码和部署脚本。共用云资源、SLS 公共规范、打包与自动部署规则见仓库根目录 [AGENTS.md](../../AGENTS.md)，聚合展示看板见 [panels/web](../../panels/web/AGENTS.md)。
 
 整理日期：2026-12-28（北京时间）
 
@@ -10,20 +10,7 @@
 
 国家电网没有给个人开放的电量接口。可行做法是用社区项目 `sgcc-power` 读取网上国网里已经能看到的数据，再写入阿里云 SLS。前端展示由独立聚合看板 [panels/web](../../panels/web) 读取 SLS 后呈现余额、近 7 日用电与预估剩余天数。
 
-已验证：用网上国网账号短信登录后，`sgcc-power` 能拉到 2 个户号的余额、日用电和月账单。登录态保存在 OSS，函数计算重启后不必立刻再收验证码。
-
-当前已部署：
-
-| 项目 | 值 |
-|---|---|
-| 地域 | `cn-hangzhou` |
-| SLS Project | `home-monitor-xjq` |
-| 共用 Logstore | `home-monitor-metrics`（`metric: home-power`） |
-| OSS Bucket | `home-monitor-secret` |
-| 登录态对象 | `sgcc-state/state.tar.gz` |
-| 采集函数 | `home-power-collector`，每天 08:00（北京时间） |
-
-SLS Project、共用 Logstore（`home-monitor-metrics`，1 个 Shard，避免多 Logstore 产生额外的活跃 Shard 租用费）和 OSS Bucket 都给其他 metric 复用，各 metric 用 `metric` 字段区分数据。聚合看板单独部署为独立 FC 函数，详见 [panels/web/AGENTS.md](../../panels/web/AGENTS.md)。
+已验证：用网上国网账号短信登录后，`sgcc-power` 能拉到 2 个户号的余额、日用电和月账单。
 
 ## 2. 数据从哪来
 
@@ -51,12 +38,12 @@ SLS Project、共用 Logstore（`home-monitor-metrics`，1 个 Shard，避免多
 | 292065 | ¥90.78 | 2026-12-25，46.21 kWh | 2026-11：226 kWh / ¥106.97 | 约 5.4 天 |
 | 181065 | ¥337.41 | 2026-12-26，14.24 kWh | 2026-11：318 kWh / ¥171.18 | 约 52 天 |
 
-尾号 `292065` 近一段时间有多天显示 0。这些 0 更像是国网未出数，不能直接当成当天没用电。尾号 `181065` 的日数据更连续。
+尾号 `292065` 近一段时间有多天无用电记录，这些缺失日期按 `0 kWh` 计入近 7 日均值（未出数的 `pending` 日期不计入）。尾号 `181065` 的日数据更连续。
 
 预估公式：
 
 ```text
-近 7 个有效日均用电 = 最近 7 个已发布且大于 0 的日子的平均值
+近 7 日日均用电 = 以最近已发布日为终点的连续 7 天用电量平均值（无数据日期按 0 计入）
 日电费 = 日均用电 × 电价
 剩余天数 = 余额 ÷ 日电费
 ```
@@ -67,20 +54,13 @@ SLS Project、共用 Logstore（`home-monitor-metrics`，1 个 Shard，避免多
 
 `sgcc-power` 把登录会话写到数据目录：
 
-- `config.enc`：登录令牌和手机号
+- `config.enc`：登录令牌和手机号（未设置 `SGCC_PASSPHRASE` 时实际为明文）
 - `latest.json`：最近一次快照
 - `history.db`：历史用电、账单、余额
 
-线上把这个目录打包成 `sgcc-state/state.tar.gz`，放到 OSS Bucket `home-monitor-secret`。采集函数和面板登录都会先下载、再回写这份登录态。
+线上将该目录打包为 `sgcc-state/state.tar.gz`，存放在共用 OSS Bucket（见根目录 [AGENTS.md](../../AGENTS.md#1-共用云资源)）。采集函数运行时会先下载、再回写这份登录态。
 
-注意：
-
-- 这个项目用短信登录，不保存密码。令牌过期后需要再收一次验证码
-- 未设置 `SGCC_PASSPHRASE` 时，`config.enc` 实际是明文
-- 登录令牌不要写入 SLS
-- 面板带访问口令，不要把完整地址发到公开场合
-
-令牌过期时，打开面板，用网上国网手机号收取验证码并登录。也可以在本目录执行：
+令牌过期时，在本目录执行：
 
 ```bash
 export OSS_BUCKET=home-monitor-secret
@@ -88,24 +68,19 @@ export ALIYUN_REGION=cn-hangzhou
 python3 scripts/login.py --phone <手机号>
 ```
 
-## 5. SLS 数据结构
+## 5. SLS 专属字段与查询
 
-所有 metric 共用 1 个标准型 Logstore（`home-monitor-metrics`），1 个 Shard。用 `metric` 区分不同监控项，用 `event_type` 区分记录。SLS 只能追加，同一天数据被国网修正后可以再写一条，查询时取最新一条。部署脚本更新索引时按字段增量合并。
+公共字段、脱敏原则、`fetch_log` 规范与索引合并策略见根目录 [AGENTS.md](../../AGENTS.md#2-共用-sls-存储规范)。本 metric 固定 `metric: home-power`、`source: sgcc-power`。
 
-不存完整手机号、完整户号、登录令牌。
-
-### 公共字段
+### 公共扩展字段
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `metric` | text | 固定 `home-power` |
 | `event_type` | text | `balance` / `daily_usage` / `monthly_bill` / `fetch_log` |
 | `household_id` | text | 户号摘要 |
 | `cons_no_tail` | text | 户号尾号 |
 | `household_name` | text | 脱敏展示名 |
 | `account_mask` | text | 脱敏手机号 |
-| `source` | text | 固定 `sgcc-power` |
-| `ingested_at` | long | 写入时间，Unix 秒 |
 
 `__time__`：余额和取数日志用采集时刻；日用电用当天 00:00（北京时间）；月账单用该月 1 日 00:00。
 
@@ -134,13 +109,7 @@ python3 scripts/login.py --phone <手机号>
 | `data_status` | text | `ready` / `pending` / `missing` |
 | `source_updated_at` | text | 本次拉取时间 |
 
-`data_status` 规则：
-
-- 已发布且电量大于 0：`ready`
-- 仍在延迟窗口内，例如最近 2 天：`pending`
-- 过了延迟窗口仍是 0：`missing`
-
-统计和预估只使用 `ready`。
+`data_status` 规则：已发布且电量大于 0 为 `ready`；仍在延迟窗口内（例如最近 2 天）为 `pending`；过了延迟窗口仍是 0 为 `missing`。统计和预估只使用 `ready`。
 
 ### 月账单 `monthly_bill`
 
@@ -151,46 +120,13 @@ python3 scripts/login.py --phone <手机号>
 | `fee_yuan` | double | 月电费 |
 | `avg_price` | double | 月电费 ÷ 月电量 |
 
-### 取数日志 `fetch_log`
+### `fetch_log` 补充字段
 
-每次 FC 取数都写一条日志，成功和失败都写。这样即使当天没有新余额、新电量，也能知道任务有没有跑、失败原因是什么。
+在根目录公共 `fetch_log` 字段外，补充：
 
-一次取数写 1 条总日志。如果某个户号单独失败，再补 1 条户号级日志。
-
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `run_id` | text | 本次取数编号，同一次运行的日志共用 |
-| `status` | text | `success` / `partial` / `failed` |
-| `stage` | text | `start` / `login` / `fetch` / `write` / `done` |
-| `household_id` | text | 户号级失败时填写，总日志可空 |
-| `cons_no_tail` | text | 户号尾号，总日志可空 |
-| `household_count` | long | 本次识别到的户号数 |
-| `balance_written` | long | 成功写入的余额条数 |
-| `daily_written` | long | 成功写入的日用电条数 |
-| `bill_written` | long | 成功写入的月账单条数 |
-| `duration_ms` | long | 本次耗时 |
-| `error_code` | text | 失败分类，成功时为空 |
-| `error_message` | text | 脱敏后的失败原因 |
-| `login_expired` | long | 1 表示需要重新短信登录 |
-
-`status` 含义：
-
-- `success`：两个户号都取到并写入
-- `partial`：至少一个户号成功，另一个失败
-- `failed`：整次取数失败，例如登录过期、国网超时、SLS 写入失败
-
-`error_code` 建议固定这几类：
-
-| 代码 | 含义 |
-|---|---|
-| `login_expired` | 登录态过期，需要重新短信验证 |
-| `upstream_timeout` | 国网接口超时 |
-| `upstream_error` | 国网返回错误 |
-| `parse_error` | 返回数据无法解析 |
-| `sls_write_error` | 写入 SLS 失败 |
-| `unknown` | 其他错误 |
-
-日志里不写完整手机号、完整户号、验证码、登录令牌。`error_message` 只保留可排查的短句，例如 `登录已过期，请重新登录`。
+- `household_id` / `cons_no_tail`：户号级失败时填写，总日志可空
+- `household_count`：本次识别到的户号数
+- `balance_written` / `daily_written` / `bill_written`：成功写入条数
 
 查询最近一次取数：
 
@@ -202,50 +138,38 @@ ORDER BY __time__ DESC
 LIMIT 1
 ```
 
-面板顶部显示这条结果。如果最近一次是 `failed` 或 `partial`，直接展示失败原因。如果超过 26 小时没有新的 `fetch_log`，也提示“今日取数未执行”。
+## 6. 费用估算
 
-### 预测不入库
-
-`forecast` 是算出来的当前结果，不是国网原始数据。SLS 不能按户号覆盖更新，所以不单独存预测表。前端打开页面时，用最新余额和最近 7 个 `ready` 日现算。
-
-如果以后要在没人打开页面时主动提醒，再加一个定时任务计算并发送通知。取数失败也可以用同一条通知通道发出去。
-
-## 6. 写入和展示节奏
-
-| 环节 | 节奏 | 原因 |
-|---|---|---|
-| 函数计算 FC | 每天写入 1 次 | 国网日电量一天最多新出一天 |
-| 监控面板 | 每小时刷新 1 次 | 方便查看，但不会比当天已写入的数据更新 |
-| 预测 | 前端现算 | 不依赖 SLS 覆盖写 |
-
-FC 最小实例数设为 0。登录态放在 OSS，不放进 SLS。
-
-每次取数结束时必须写 `fetch_log`。即使前面步骤失败，也要尽量把失败日志写进 SLS；如果连 SLS 都写不进去，至少把失败原因留在 FC 运行日志里。
-
-## 7. 前端面板
-
-电量数据已与其他监控项一起由独立看板 [panels/web](../../panels/web/AGENTS.md) 聚合展示。所有户号同屏平铺展示，不再由 metric 单独维护面板函数。
-
-## 8. 费用估算
-
-前提：2 个户号，FC 每天运行约 1 分钟、内存 512 MB，SLS 仪表盘每小时刷新，Logstore 只开 1 个 Shard。
+前提：2 个户号，FC 每天运行约 1 分钟、内存 512 MB，共用 Logstore 只开 1 个 Shard。
 
 | 项目 | 月费 |
 |---|---|
 | FC 每天写一次 | 约 0.30 元。单小时有调用时最低按 0.01 元计 |
-| SLS 存储和查询 | 约 0 到 0.10 元。每天多几条取数日志，数据量仍远低于免费额度 |
+| SLS 存储和查询 | 约 0 到 0.10 元。数据量远低于免费额度 |
 | 公网流量 | 通常可忽略 |
 | 合计 | 大约 0.3 到 1 元 |
 
-会把费用抬上去的情况：
+会把费用抬上去的情况：账号里 SLS 免费额度已被其他日志用完、Logstore 开了 2 个以上 Shard、为常驻运行 `sgcc-power` 另买常开 ECS。价格依据阿里云 2026 年 12 月公开计费说明，实际以账单为准。
 
-- 账号里 SLS 免费额度已被其他日志用完
-- Logstore 开了 2 个以上 Shard
-- 为了常驻运行 `sgcc-power` 另买一台常开 ECS
+## 7. 本地测试与部署
 
-价格依据阿里云 2026 年 12 月公开计费说明，实际以账单为准。
+### 当前部署信息
 
-## 9. 本地测试和部署
+| 项目 | 值 |
+|---|---|
+| FC 函数名 | `home-power-collector` |
+| 触发节奏 | 每天 08:00（北京时间） |
+| OSS 登录态对象 | `sgcc-state/state.tar.gz` |
+| SLS 过滤值 | `metric: home-power`（共用 `home-monitor-metrics`） |
+
+### 自动部署（GitHub Actions）
+
+- 独立工作流位于 [.github/workflows/deploy-home-power.yml](../../.github/workflows/deploy-home-power.yml)：仅在 `metrics/home-power/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不影响其他组件。
+- 也可以在 GitHub Actions 页面选择 `Deploy home-power Collector` 手动触发 `workflow_dispatch`（可选勾选 `invoke_collector` 部署后立即取数）。
+- 构建依赖：Python 3.12 + Go（用于编译 `sgcc-power`）。
+- 专属可选 Variables（共用配置见根目录 [AGENTS.md](../../AGENTS.md#4-共用打包与自动部署)）：
+  - `FC_POWER_COLLECTOR`（默认 `home-power-collector`）
+  - `POWER_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
 
 ### 本地测试
 
@@ -255,25 +179,9 @@ python3 -m pip install -r requirements-dev.txt
 PYTHONPATH=src pytest
 ```
 
-### GitHub Actions 自动部署
+### 手动部署
 
-独立工作流位于 [.github/workflows/deploy-home-power.yml](../../.github/workflows/deploy-home-power.yml)：仅在 `metrics/home-power/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发（可选 `invoke_collector` 部署后立即取数一次）。
-
-在仓库 `Settings → Secrets and variables → Actions` 配置：
-
-- **Secrets（必填）**：`ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET`
-- **Variables（可选，均有默认值）**：
-  - `ALIYUN_REGION`（默认 `cn-hangzhou`）
-  - `SLS_PROJECT`（默认 `home-monitor-xjq`）
-  - `POWER_SLS_LOGSTORE` / `SLS_LOGSTORE`（默认 `home-monitor-metrics`）
-  - `OSS_BUCKET`（默认 `home-monitor-secret`）
-  - `FC_ROLE_NAME`（默认 `home-monitor-fc`）
-  - `FC_POWER_COLLECTOR`（默认 `home-power-collector`）
-  - `SKIP_ENSURE_ROLE`（默认 `0`；CI 子账号无 RAM 权限时自动跳过或可显式设为 `1`）
-
-### 手动部署到阿里云
-
-部署前需要已开通日志服务、对象存储和函数计算，并准备 RAM 用户 AccessKey。`scripts/deploy.py` 会将打包产物分片上传至 `oss://<OSS_BUCKET>/fc-packages/<FC_COLLECTOR>.zip`，再通过 OSS 位置创建或更新 FC 函数。
+需要已开通 SLS、OSS、FC，并准备拥有相应权限的 RAM 用户 AccessKey（`scripts/deploy.py` 会将打包产物分片上传至 `oss://<OSS_BUCKET>/fc-packages/<FC_COLLECTOR>.zip`，打包依赖说明见根目录 [AGENTS.md](../../AGENTS.md#4-共用打包与自动部署)）：
 
 ```bash
 cd metrics/home-power
@@ -287,15 +195,9 @@ python3 scripts/package.py
 python3 scripts/deploy.py
 ```
 
-打包时固定 `cryptography==42.0.8` 的 manylinux2014 wheel，避免函数计算因 glibc 版本导入 `oss2` 失败。
+部署完成后，若提示登录过期，用 `scripts/login.py --phone <手机号>` 完成短信登录并回写 OSS；展示面板由 [panels/web](../../panels/web) 单独部署。
 
-部署完成后：
-
-1. 如果提示登录过期，在本地使用 `scripts/login.py --phone <手机号>` 完成短信登录并回写 OSS
-2. 函数计算会在每天 08:00（北京时间）自动取数
-3. 展示面板由 [panels/web](../../panels/web) 单独部署
-
-## 10. 目录
+## 8. 目录
 
 | 路径 | 内容 |
 |---|---|

@@ -1,12 +1,12 @@
 # 家庭监控网页看板
 
-本目录是独立的只读网页聚合看板，聚合多个 metric 的 SLS 数据并在同一页面直观展示，对应一个独立的 FC 函数。项目总览见仓库根目录 [AGENTS.md](../../AGENTS.md)。
+本目录是独立的只读网页聚合看板，聚合多个 metric 的 SLS 数据并在同一页面直观展示，对应一个独立的 FC 函数。共用云资源与自动部署规则见仓库根目录 [AGENTS.md](../../AGENTS.md)。
 
 ## 聚合数据源
 
 | Metric | SLS Logstore（默认） | `metric` 过滤 | 展示内容 |
 |---|---|---|---|
-| 家庭电量 | `home-monitor-metrics` | `home-power` | 全屋户号同屏平铺、余额、预估剩余天数环形图、近 7 有效日柱状图与日均参考线 |
+| 家庭电量 | `home-monitor-metrics` | `home-power` | 全屋户号同屏平铺、余额、预估剩余天数折线图、近 7 日柱状图与日均参考线（缺失日期按 0 计入） |
 | 联通话费和流量 | `home-monitor-metrics` | `unicom-bill` | 话费余额与本月消费占比、通用流量续航环形图、语音/短信余量、各流量包进度条 |
 
 所有数据源共用 SLS Project `home-monitor-xjq` 和共用 Logstore `home-monitor-metrics`，查询时按 `metric` 字段过滤。单个指标查询异常时仅在对应板块提示，不影响其他指标展示。
@@ -31,23 +31,25 @@ python3 scripts/local_dashboard.py
 
 ## 部署到阿里云
 
-### GitHub Actions 自动部署
+### 当前部署信息
 
-独立工作流位于 [.github/workflows/deploy-web-panel.yml](../../.github/workflows/deploy-web-panel.yml)：仅在 `panels/web/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不会影响其他 metric 或 panel；也支持在 Actions 页面手动 `workflow_dispatch` 单独触发。
+| 项目 | 值 |
+|---|---|
+| FC 函数名 | `home-monitor-web-panel`（手动部署可用 `FC_DASHBOARD` 覆盖，配置 `0.25 vCPU / 256 MB`） |
+| 权限范围 | 运行时仅申请共用 SLS Logstore `home-monitor-metrics` 只读权限，不读写 OSS；部署期通过 OSS 上传代码包 |
+| 访问方式 | 已备案自定义域名（避免 FC 默认 `*.fcapp.run` 域名在浏览器里触发下载）；带访问口令 |
 
-在仓库 `Settings → Secrets and variables → Actions` 配置：
+### 自动部署（GitHub Actions）
 
-- **Secrets（必填）**：`ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET`
-- **Secrets（可选）**：
-  - `DASHBOARD_TOKEN`：网页看板访问口令（未设置时会自动保留已有 FC 函数中的口令，不会在更新时重置）
-- **Variables（可选，均有默认值）**：
-  - `ALIYUN_REGION`（默认 `cn-hangzhou`）
-  - `SLS_PROJECT`（默认 `home-monitor-xjq`）
-  - `SLS_LOGSTORE` / `POWER_SLS_LOGSTORE` / `UNICOM_SLS_LOGSTORE`（默认均为 `home-monitor-metrics`）
-  - `OSS_BUCKET`（默认 `home-monitor-secret`，仅部署期用于上传代码包 `fc-packages/<FC_DASHBOARD>.zip`）
-  - `FC_ROLE_NAME`（默认 `home-monitor-fc`）
-  - `FC_WEB_PANEL`（默认 `home-monitor-web-panel`）
-  - `SKIP_ENSURE_ROLE`（默认 `0`；CI 子账号无 RAM 权限时自动跳过或可显式设为 `1`）
+- 独立工作流位于 [.github/workflows/deploy-web-panel.yml](../../.github/workflows/deploy-web-panel.yml)：仅在 `panels/web/**`（忽略 `*.md`）发生代码变更并合并到 `main` 时触发，不影响其他组件。
+- 也可以在 GitHub Actions 页面选择 `Deploy Unified Web Panel` 手动触发 `workflow_dispatch`。
+- 构建依赖：Python 3.12。
+- 专属配置（共用配置见根目录 [AGENTS.md](../../AGENTS.md#4-共用打包与自动部署)）：
+  - **Secret（可选）**：`DASHBOARD_TOKEN`（网页看板访问口令；未设置时会保留已有 FC 函数中的口令，不在更新时重置）
+  - **Variables（可选）**：
+    - `FC_WEB_PANEL`（默认 `home-monitor-web-panel`，传给 `deploy.py` 的 `FC_DASHBOARD`）
+    - `POWER_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
+    - `UNICOM_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
 
 ### 手动部署
 
@@ -62,4 +64,4 @@ python3 scripts/package.py
 python3 scripts/deploy.py
 ```
 
-默认部署为 FC 函数 `home-monitor-web-panel`（可通过 `FC_DASHBOARD` 覆盖，配置 `0.25 vCPU / 256 MB`），运行时仅对共用 SLS Logstore `home-monitor-metrics` 只读，不读写 OSS。面板默认带访问口令，不要把含 `?token=` 的完整地址发到公开场合。
+面板默认带访问口令，不要把含 `?token=` 的完整地址发到公开场合。
