@@ -235,6 +235,23 @@ def ensure_http(client, function_name: str) -> str:
     return url
 
 
+def existing_dashboard_token(client, function_name: str) -> str:
+    from alibabacloud_fc20230330 import models as fc_models
+    from alibabacloud_tea_util import models as util_models
+
+    try:
+        resp = client.get_function_with_options(
+            function_name,
+            fc_models.GetFunctionRequest(),
+            {},
+            util_models.RuntimeOptions(),
+        )
+        env_vars = getattr(resp.body, "environment_variables", None) or {}
+        return str(env_vars.get("DASHBOARD_TOKEN") or "").strip()
+    except Exception:
+        return ""
+
+
 def main() -> None:
     ak, sk = require_ak()
     region = env("ALIYUN_REGION", "cn-hangzhou")
@@ -245,7 +262,6 @@ def main() -> None:
     bucket = env("OSS_BUCKET", "home-monitor-secret")
     role_name = env("FC_ROLE_NAME", "home-monitor-fc")
     dashboard_name = env("FC_DASHBOARD", "home-monitor-web-panel")
-    token = env("DASHBOARD_TOKEN") or uuid.uuid4().hex
 
     print(f"account={account_id} region={region}")
     role_arn = ensure_role(ak, sk, role_name, project, [power_logstore, unicom_logstore], region, account_id)
@@ -253,6 +269,9 @@ def main() -> None:
     dashboard_zip = ROOT / "dist" / "dashboard.zip"
     if not dashboard_zip.exists():
         raise SystemExit("请先运行 python3 scripts/package.py")
+
+    client = fc_client(ak, sk, region)
+    token = env("DASHBOARD_TOKEN") or existing_dashboard_token(client, dashboard_name) or uuid.uuid4().hex
 
     env_vars = {
         "ALIYUN_REGION": region,
@@ -263,7 +282,6 @@ def main() -> None:
         "DASHBOARD_TOKEN": token,
     }
     dashboard_key = upload_code(ak, sk, region, bucket, dashboard_zip)
-    client = fc_client(ak, sk, region)
     upsert_function(
         client,
         dashboard_name,
@@ -285,13 +303,15 @@ def main() -> None:
         "power_sls_logstore": power_logstore,
         "unicom_sls_logstore": unicom_logstore,
         "dashboard": dashboard_name,
+        "dashboard_endpoint": url,
         "dashboard_url": f"{url}?token={token}" if url else "",
         "dashboard_token": token,
     }
     Path("/tmp/home-monitor-web-panel-deploy.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(json.dumps({k: v for k, v in out.items() if k != "dashboard_token"}, ensure_ascii=False, indent=2))
+    safe_out = {k: v for k, v in out.items() if k not in ("dashboard_token", "dashboard_url")}
+    print(json.dumps(safe_out, ensure_ascii=False, indent=2))
     print("dashboard token saved in /tmp/home-monitor-web-panel-deploy.json")
 
 

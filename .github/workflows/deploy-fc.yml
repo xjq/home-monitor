@@ -1,0 +1,233 @@
+name: Deploy to Aliyun FC
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "metrics/home-power/**"
+      - "metrics/unicom-bill/**"
+      - "panels/web/**"
+      - "!**.md"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "选择要部署的组件"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - home-power
+          - unicom-bill
+          - web-panel
+      invoke_collectors:
+        description: "部署采集函数后立即触发一次取数"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-fc-main
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect Changed Components
+    runs-on: ubuntu-latest
+    outputs:
+      home_power: ${{ steps.changes.outputs.home_power }}
+      unicom_bill: ${{ steps.changes.outputs.unicom_bill }}
+      web_panel: ${{ steps.changes.outputs.web_panel }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect components to deploy
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TARGET: ${{ inputs.target }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          home_power=false
+          unicom_bill=false
+          web_panel=false
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            case "$DISPATCH_TARGET" in
+              all)
+                home_power=true
+                unicom_bill=true
+                web_panel=true
+                ;;
+              home-power) home_power=true ;;
+              unicom-bill) unicom_bill=true ;;
+              web-panel) web_panel=true ;;
+            esac
+          else
+            if [[ -n "$BEFORE_SHA" && "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+              changed=$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")
+            else
+              changed=$(git diff-tree --no-commit-id --name-only -r "$AFTER_SHA")
+            fi
+
+            echo "Changed files:"
+            echo "$changed"
+
+            while IFS= read -r file; do
+              [[ -z "$file" ]] && continue
+              [[ "$file" == *.md ]] && continue
+              case "$file" in
+                metrics/home-power/*) home_power=true ;;
+                metrics/unicom-bill/*) unicom_bill=true ;;
+                panels/web/*) web_panel=true ;;
+              esac
+            done <<< "$changed"
+          fi
+
+          echo "home_power=$home_power" >> "$GITHUB_OUTPUT"
+          echo "unicom_bill=$unicom_bill" >> "$GITHUB_OUTPUT"
+          echo "web_panel=$web_panel" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### FC Deploy Plan"
+            echo "- \`metrics/home-power\`: **$home_power**"
+            echo "- \`metrics/unicom-bill\`: **$unicom_bill**"
+            echo "- \`panels/web\`: **$web_panel**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-home-power:
+    name: Deploy home-power Collector
+    needs: detect
+    if: needs.detect.outputs.home_power == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: metrics/home-power/requirements-dev.txt
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+
+      - name: Install dependencies and run tests
+        working-directory: metrics/home-power
+        run: |
+          python3 -m pip install -r requirements-dev.txt
+          PYTHONPATH=src pytest
+
+      - name: Build sgcc-power and package FC zip
+        working-directory: metrics/home-power
+        run: |
+          bash scripts/build_sgcc_power.sh
+          python3 scripts/package.py
+
+      - name: Deploy collector to Aliyun FC
+        working-directory: metrics/home-power
+        env:
+          ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
+          ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
+          ALIYUN_REGION: ${{ vars.ALIYUN_REGION || 'cn-hangzhou' }}
+          SLS_PROJECT: ${{ vars.SLS_PROJECT || 'home-monitor-xjq' }}
+          SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || 'home-monitor-electric' }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET || 'home-monitor-secret' }}
+          FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
+          FC_COLLECTOR: ${{ vars.FC_POWER_COLLECTOR || 'home-power-collector' }}
+          SKIP_INVOKE: ${{ github.event_name == 'workflow_dispatch' && inputs.invoke_collectors && '0' || '1' }}
+        run: python3 scripts/deploy.py
+
+  deploy-unicom-bill:
+    name: Deploy unicom-bill Collector
+    needs: detect
+    if: needs.detect.outputs.unicom_bill == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: metrics/unicom-bill/requirements-dev.txt
+
+      - name: Install dependencies and run tests
+        working-directory: metrics/unicom-bill
+        run: |
+          python3 -m pip install -r requirements-dev.txt
+          PYTHONPATH=src pytest
+
+      - name: Package FC zip
+        working-directory: metrics/unicom-bill
+        run: python3 scripts/package.py
+
+      - name: Deploy collector to Aliyun FC
+        working-directory: metrics/unicom-bill
+        env:
+          ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
+          ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
+          ALIYUN_REGION: ${{ vars.ALIYUN_REGION || 'cn-hangzhou' }}
+          SLS_PROJECT: ${{ vars.SLS_PROJECT || 'home-monitor-xjq' }}
+          SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || 'home-monitor-unicom' }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET || 'home-monitor-secret' }}
+          FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
+          FC_COLLECTOR: ${{ vars.FC_UNICOM_COLLECTOR || 'unicom-bill-collector' }}
+          SKIP_INVOKE: ${{ github.event_name == 'workflow_dispatch' && inputs.invoke_collectors && '0' || '1' }}
+        run: python3 scripts/deploy.py
+
+  deploy-web-panel:
+    name: Deploy Unified Web Panel
+    needs: detect
+    if: needs.detect.outputs.web_panel == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: panels/web/requirements-dev.txt
+
+      - name: Install dependencies and run tests
+        working-directory: panels/web
+        run: |
+          python3 -m pip install -r requirements-dev.txt
+          PYTHONPATH=src pytest
+
+      - name: Package FC zip
+        working-directory: panels/web
+        run: python3 scripts/package.py
+
+      - name: Deploy web panel to Aliyun FC
+        working-directory: panels/web
+        env:
+          ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
+          ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
+          DASHBOARD_TOKEN: ${{ secrets.DASHBOARD_TOKEN }}
+          ALIYUN_REGION: ${{ vars.ALIYUN_REGION || 'cn-hangzhou' }}
+          SLS_PROJECT: ${{ vars.SLS_PROJECT || 'home-monitor-xjq' }}
+          POWER_SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || 'home-monitor-electric' }}
+          UNICOM_SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || 'home-monitor-unicom' }}
+          OSS_BUCKET: ${{ vars.OSS_BUCKET || 'home-monitor-secret' }}
+          FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
+          FC_DASHBOARD: ${{ vars.FC_WEB_PANEL || 'home-monitor-web-panel' }}
+        run: python3 scripts/deploy.py

@@ -379,7 +379,8 @@ def main() -> None:
     )
     time.sleep(3)
     ensure_timer(client, collector_name)
-    invoke_collector(client, collector_name)
+    if env("SKIP_INVOKE") != "1":
+        invoke_collector(client, collector_name)
 
     out = {
         "region": region,

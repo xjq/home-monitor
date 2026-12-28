@@ -13,7 +13,7 @@ if command -v /tmp/go-install/go/bin/go >/dev/null 2>&1; then
 fi
 (
   cd "$SRC"
-  CGO_ENABLED=0 "$GO_BIN" build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/sgcc-power
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 "$GO_BIN" build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/sgcc-power
 )
 chmod 755 "$OUT"
 echo "built $OUT"
