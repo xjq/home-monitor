@@ -51,4 +51,5 @@
 
 - **电量监控**：[metrics/home-power](metrics/home-power) — 见 [metrics/home-power/AGENTS.md](metrics/home-power/AGENTS.md)
 - **联通话费和流量监控**：[metrics/unicom-bill](metrics/unicom-bill) — 见 [metrics/unicom-bill/AGENTS.md](metrics/unicom-bill/AGENTS.md)
+- **阿里云百炼 Token Plan 监控**：[metrics/aliyun-tokenplan](metrics/aliyun-tokenplan) — 见 [metrics/aliyun-tokenplan/AGENTS.md](metrics/aliyun-tokenplan/AGENTS.md)
 - **网页聚合看板**：[panels/web](panels/web) — 见 [panels/web/AGENTS.md](panels/web/AGENTS.md)

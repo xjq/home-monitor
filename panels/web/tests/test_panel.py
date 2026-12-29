@@ -131,14 +131,51 @@ def _seed_stores():
                 "__time__": ts,
                 "ingested_at": ts,
             },
+            {
+                "metric": "aliyun-tokenplan",
+                "event_type": "usage_snapshot",
+                "__time__": ts,
+                "ingested_at": ts,
+                "account_label": "quanxi",
+                "plan_tier": "pro",
+                "instance_tail": "lo8u0g",
+                "sub_status": "VALID",
+                "auto_renew": 1,
+                "cycle_start": int(datetime(2026, 12, 25, 0, 0, tzinfo=BEIJING).timestamp()),
+                "cycle_end": int(datetime(2027, 1, 25, 0, 0, tzinfo=BEIJING).timestamp()),
+                "plan_total_credits": 200000.0,
+                "plan_used_credits": 72383.21,
+                "plan_remain_credits": 127616.79,
+                "plan_used_percent": 36.19,
+                "promo_total_credits": 0.0,
+                "promo_used_credits": 0.0,
+                "addon_active_count": 5,
+                "addon_nonempty_count": 2,
+                "addon_total_credits": 100000.0,
+                "addon_remain_credits": 36249.61,
+                "addon_cycle_credits": 36249.61,
+                "bill_month": "2026-12",
+                "month_spend_yuan": 906.27,
+            },
+            {
+                "metric": "aliyun-tokenplan",
+                "event_type": "fetch_log",
+                "stage": "done",
+                "status": "success",
+                "__time__": ts,
+                "ingested_at": ts,
+                "usage_written": 1,
+                "addon_written": 5,
+                "login_expired": 0,
+            },
         ]
     )
-    return shared_store, shared_store, now
+    return shared_store, shared_store, shared_store, now
 
 
 def test_build_panel_aggregates_power_and_unicom():
-    power_store, unicom_store, now = _seed_stores()
-    panel = build_panel(power_store, unicom_store, now=now)
+    power_store, unicom_store, tokenplan_store, now = _seed_stores()
+    panel = build_panel(power_store, unicom_store, tokenplan_store, now=now)
 
     assert panel["power"]["fetch"]["status"] == "success"
     assert panel["power"]["fetch"]["stale"] is False
@@ -174,6 +211,71 @@ def test_build_panel_aggregates_power_and_unicom():
     assert cycle["points"][0]["progress"] == 0.0
     assert cycle["points"][0]["remain_pct"] == 100.0
     assert cycle["points"][-1]["remain_pct"] == 7.2
+
+    tp = panel["tokenplan"]
+    assert tp["fetch"]["status"] == "success"
+    assert tp["has_data"] is True
+    assert tp["account_label"] == "quanxi"
+    assert tp["month_spend_yuan"] == 906.27
+    tp_cycle = tp["cycle"]
+    assert tp_cycle["reset_at"] == "2027-01-25 00:00"
+    assert tp_cycle["pool_credits"] == 236249.61
+    assert tp_cycle["addon_zone_credits"] == 36249.61
+    assert tp_cycle["remain_credits"] == 163866.4
+    assert tp_cycle["remain_pct"] == 69.4
+    assert tp_cycle["will_exhaust_early"] is True
+    assert tp_cycle["points"][0]["progress"] == 0.0
+    assert tp_cycle["points"][-1]["remain_pct"] == 69.4
+
+
+def test_tokenplan_cycle_handles_mid_cycle_addon_purchase_and_dipping_into_addons():
+    from web_panel.tokenplan import build_tokenplan_cycle
+
+    c_start = int(datetime(2026, 12, 25, 0, 0, tzinfo=BEIJING).timestamp())
+    c_end = int(datetime(2027, 1, 25, 0, 0, tzinfo=BEIJING).timestamp())
+    t1 = int(datetime(2026, 12, 30, 0, 0, tzinfo=BEIJING).timestamp())
+    t2 = int(datetime(2027, 1, 5, 0, 0, tzinfo=BEIJING).timestamp())
+    t3 = int(datetime(2027, 1, 10, 0, 0, tzinfo=BEIJING).timestamp())
+
+    rows = [
+        {
+            "__time__": t1,
+            "ingested_at": t1,
+            "cycle_start": c_start,
+            "cycle_end": c_end,
+            "plan_total_credits": 200000.0,
+            "plan_remain_credits": 120000.0,
+            "addon_remain_credits": 20000.0,
+            "addon_cycle_credits": 20000.0,
+        },
+        {
+            "__time__": t2,
+            "ingested_at": t2,
+            "cycle_start": c_start,
+            "cycle_end": c_end,
+            "plan_total_credits": 200000.0,
+            "plan_remain_credits": 0.0,
+            "addon_remain_credits": 10000.0,
+            "addon_cycle_credits": 20000.0,
+        },
+        # Bought another 20K addon mid-cycle (+20K jump from 10K -> 30K)
+        {
+            "__time__": t3,
+            "ingested_at": t3,
+            "cycle_start": c_start,
+            "cycle_end": c_end,
+            "plan_total_credits": 200000.0,
+            "plan_remain_credits": 0.0,
+            "addon_remain_credits": 30000.0,
+            "addon_cycle_credits": 40000.0,
+        },
+    ]
+    cycle = build_tokenplan_cycle(rows, datetime.fromtimestamp(t3, tz=BEIJING), rows[-1])
+    assert cycle["pool_credits"] == 240000.0
+    assert cycle["addon_zone_credits"] == 40000.0
+    assert cycle["remain_credits"] == 30000.0
+    assert cycle["remain_pct"] == 12.5
+    assert cycle["will_exhaust_early"] is True
 
 
 def test_unicom_monthly_curve_tracks_fast_and_slow_pace():
@@ -236,14 +338,16 @@ def test_forecast_fills_missing_days_as_zero_and_skips_pending():
 
 
 def test_build_panel_isolates_store_failure():
-    power_store, _, now = _seed_stores()
-    panel = build_panel(power_store, FailingStore(), now=now)
+    power_store, _, tokenplan_store, now = _seed_stores()
+    panel = build_panel(power_store, FailingStore(), tokenplan_store, now=now)
 
     assert panel["power"]["fetch"]["status"] == "success"
     assert len(panel["power"]["households"]) == 1
     assert panel["unicom"]["fetch"]["status"] == "error"
     assert "LogStoreNotExist" in panel["unicom"]["fetch"]["error_message"]
     assert panel["unicom"]["has_data"] is False
+    assert panel["tokenplan"]["fetch"]["status"] == "success"
+    assert panel["tokenplan"]["has_data"] is True
 
 
 def test_handler_is_read_only_and_serves_public_static():

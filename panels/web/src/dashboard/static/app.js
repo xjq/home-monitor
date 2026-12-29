@@ -40,10 +40,20 @@ function formatDays(remainDays) {
   return remainDays >= 20 ? `${Math.round(remainDays)} 天` : `${remainDays.toFixed(1)} 天`;
 }
 
-function renderSync(powerFetch, unicomFetch) {
+function formatWan(credits) {
+  const num = Number(credits || 0);
+  if (num <= 0) return "0";
+  const wan = num / 10000;
+  if (wan >= 100) return `${Math.round(wan)}万`;
+  const fixed = Number(wan.toFixed(1));
+  return `${fixed}万`;
+}
+
+function renderSync(powerFetch, unicomFetch, tokenplanFetch) {
   const specs = [
     { key: "power", label: "电量", okTone: "ok", info: powerFetch },
     { key: "unicom", label: "联通", okTone: "cyan", info: unicomFetch },
+    { key: "tokenplan", label: "TokenPlan", okTone: "violet", info: tokenplanFetch },
   ];
   const errors = [];
 
@@ -511,10 +521,242 @@ function renderUnicom(unicom, boxIndex) {
   `;
 }
 
+function buildTokenPlanPaceChart(cycle, toneClass) {
+  const width = 440;
+  const height = 112;
+  const padX = 2;
+  const padY = 6;
+  const plotW = width - padX * 2;
+  const plotH = height - padY * 2;
+
+  const xOf = (p) => padX + Math.max(0, Math.min(1, p)) * plotW;
+  const yOf = (pct) => padY + (1 - Math.max(0, Math.min(100, pct)) / 100) * plotH;
+  const idealAt = (p) => 100 * (1 - p);
+
+  const rawPoints = Array.isArray(cycle?.points) ? cycle.points : [];
+  const startLabel = cnMonthDay(cycle?.cycle_start || "");
+  const resetLabel = cnMonthDay(cycle?.reset_at || "");
+  const lineTone = toneClass === "danger" ? "danger" : toneClass === "warn" ? "warn" : "violet";
+
+  let areaSvg = "";
+  let lineSvg = "";
+  let projSvg = "";
+  let hitSvg = "";
+
+  if (rawPoints.length >= 2) {
+    const areas = [];
+    for (let i = 0; i < rawPoints.length - 1; i += 1) {
+      const a = rawPoints[i];
+      const b = rawPoints[i + 1];
+      const p0 = Number(a.progress || 0);
+      const r0 = Number(a.remain_pct ?? 100);
+      const p1 = Number(b.progress || 0);
+      const r1 = Number(b.remain_pct ?? 100);
+      const i0 = idealAt(p0);
+      const i1 = idealAt(p1);
+      const d0 = r0 - i0;
+      const d1 = r1 - i1;
+
+      const emitQuad = (pa, ra, ia, pb, rb, ib, isFast) => {
+        const cls = isFast ? "pace-area-fast" : "pace-area-slow-violet";
+        const pts = [
+          `${xOf(pa).toFixed(1)},${yOf(ra).toFixed(1)}`,
+          `${xOf(pb).toFixed(1)},${yOf(rb).toFixed(1)}`,
+          `${xOf(pb).toFixed(1)},${yOf(ib).toFixed(1)}`,
+          `${xOf(pa).toFixed(1)},${yOf(ia).toFixed(1)}`,
+        ].join(" ");
+        areas.push(`<polygon class="${cls}" points="${pts}" />`);
+      };
+
+      if (d0 * d1 < 0) {
+        const t = d0 / (d0 - d1);
+        const pm = p0 + t * (p1 - p0);
+        const im = idealAt(pm);
+        emitQuad(p0, r0, i0, pm, im, im, d0 < 0);
+        emitQuad(pm, im, im, p1, r1, i1, d1 < 0);
+      } else {
+        emitQuad(p0, r0, i0, p1, r1, i1, d0 + d1 < 0);
+      }
+    }
+    areaSvg = areas.join("");
+
+    const polyPts = rawPoints
+      .map((pt) => `${xOf(Number(pt.progress || 0)).toFixed(1)},${yOf(Number(pt.remain_pct ?? 100)).toFixed(1)}`)
+      .join(" ");
+    lineSvg = `<polyline class="pace-actual ${lineTone}" vector-effect="non-scaling-stroke" points="${polyPts}" />`;
+
+    const lastPt = rawPoints[rawPoints.length - 1];
+    const lastX = xOf(Number(lastPt.progress || 0));
+    const lastY = yOf(Number(lastPt.remain_pct ?? 100));
+    if (cycle?.will_exhaust_early && Number(lastPt.remain_pct || 0) > 0 && cycle?.exhaust_progress != null) {
+      const exX = xOf(Number(cycle.exhaust_progress));
+      projSvg = `
+        <line class="pace-proj" vector-effect="non-scaling-stroke" x1="${lastX.toFixed(1)}" y1="${lastY.toFixed(1)}" x2="${exX.toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
+        <circle cx="${exX.toFixed(1)}" cy="${yOf(0).toFixed(1)}" r="2.5" fill="#facc15" opacity="0.7" />
+      `;
+    }
+    const dotColor = lineTone === "danger" ? "#f87171" : lineTone === "warn" ? "#facc15" : "#c084fc";
+    lineSvg += `<circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="2.8" fill="${dotColor}" />`;
+
+    hitSvg = rawPoints
+      .map((pt) => {
+        const px = xOf(Number(pt.progress || 0));
+        const tLabel = shortTime(Number(pt.time || 0));
+        const totalStr = formatWan(pt.remain_credits);
+        const planStr = formatWan(pt.plan_remain_credits);
+        const addonStr = formatWan(pt.addon_remain_credits);
+        const detail = Number(pt.addon_remain_credits || 0) > 0
+          ? `${tLabel} · 余${totalStr}（主${planStr}+包${addonStr}）`
+          : `${tLabel} · 余${totalStr}`;
+        return `<rect class="tp-hit" data-detail="${esc(detail)}" x="${(px - 10).toFixed(1)}" y="${padY}" width="20" height="${plotH}" fill="transparent" />`;
+      })
+      .join("");
+  }
+
+  const poolCredits = Number(cycle?.pool_credits || 0);
+  const addonCredits = Number(cycle?.addon_zone_credits || 0);
+  const addonPct = Number(cycle?.addon_zone_pct || 0);
+  const hasAddonZone = addonCredits > 0 && addonPct > 0 && addonPct < 100;
+  const addonY = yOf(addonPct);
+  const addonZoneSvg = hasAddonZone
+    ? `
+      <rect class="pace-addon-zone" x="${xOf(0).toFixed(1)}" y="${addonY.toFixed(1)}" width="${plotW.toFixed(1)}" height="${(yOf(0) - addonY).toFixed(1)}" />
+      <line class="pace-addon-line" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${addonY.toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${addonY.toFixed(1)}" />
+    `
+    : "";
+
+  const topLabel = poolCredits > 0 ? formatWan(poolCredits) : "100%";
+  const addonLabel = hasAddonZone ? formatWan(addonCredits) : "";
+  const showAddonTick = hasAddonZone && addonPct >= 10 && addonPct <= 86;
+  const addonTopPct = Math.max(12, Math.min(88, 100 - addonPct));
+
+  return `
+    <div class="tui-plot">
+      <div class="pace-grid-wrap">
+        <div class="pace-yaxis rel tabular" aria-hidden="true">
+          <span class="y-top">${esc(topLabel)}</span>
+          ${showAddonTick ? `<span class="y-addon" style="top:${addonTopPct.toFixed(1)}%">${esc(addonLabel)}</span>` : ""}
+          <span class="y-zero">0</span>
+        </div>
+        <div class="pace-main">
+          <svg class="pace-chart tp-pace-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="Token Plan 订阅周期消耗曲线，总额度 ${esc(topLabel)}">
+            <line class="t-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(100).toFixed(1)}" />
+            <line class="t-grid" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(50).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(50).toFixed(1)}" />
+            ${addonZoneSvg}
+            <line class="t-axis" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(0).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
+            ${areaSvg}
+            <line class="pace-ideal" vector-effect="non-scaling-stroke" x1="${xOf(0).toFixed(1)}" y1="${yOf(100).toFixed(1)}" x2="${xOf(1).toFixed(1)}" y2="${yOf(0).toFixed(1)}" />
+            ${projSvg}
+            ${lineSvg}
+            ${hitSvg}
+          </svg>
+          <div class="pace-axis-row tabular">
+            <span>${esc(startLabel)}</span>
+            <span class="pace-legend tp-pace-legend">
+              <span><span class="leg-actual ${lineTone}" aria-hidden="true">━━</span>实际</span>
+              <span><span class="leg-ideal" aria-hidden="true">╌╌</span>理想</span>
+              ${hasAddonZone ? `<span><span class="leg-addon" aria-hidden="true">┄┄</span>包${esc(addonLabel)}</span>` : ""}
+            </span>
+            <span>${esc(resetLabel)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindTokenPlanHover(container) {
+  const svg = container.querySelector(".tp-pace-chart");
+  const legend = container.querySelector(".tp-pace-legend");
+  if (!svg || !legend) return;
+  const defaultHtml = legend.innerHTML;
+  svg.addEventListener("pointerover", (ev) => {
+    const hit = ev.target.closest(".tp-hit");
+    if (!hit) return;
+    legend.innerHTML = `<span class="pace-hover-readout">${esc(hit.dataset.detail || "")}</span>`;
+  });
+  svg.addEventListener("pointerleave", () => {
+    legend.innerHTML = defaultHtml;
+  });
+}
+
+function renderTokenPlan(tp, boxIndex) {
+  const board = document.getElementById("tokenplan-board");
+  if (!board) return;
+
+  if (!tp || !tp.has_data) {
+    board.innerHTML = `<div class="tui-box violet empty-card">暂无 Token Plan 数据</div>`;
+    return;
+  }
+
+  const cycle = tp.cycle || {};
+  const resetText = cnMonthDay(cycle.reset_at || "", true);
+  const remainPct = cycle.remain_pct;
+  const idealPct = cycle.ideal_remain_pct;
+  const remainCredits = Number(cycle.remain_credits || 0);
+  const addonCredits = Number(cycle.addon_zone_credits || 0);
+  const spendYuan = Number(tp.month_spend_yuan || 0);
+  const monthNum = tp.bill_month && tp.bill_month.length >= 7 ? Number(tp.bill_month.slice(5, 7)) : null;
+  const spendLabel = monthNum ? `${monthNum}月支出` : "本月支出";
+  const acctLabel = tp.account_label ? `tokenplan ${tp.account_label}` : "tokenplan";
+
+  const pctHtml =
+    remainPct == null
+      ? `<span class="kpi-big muted">--</span>`
+      : `<span class="kpi-big accent tabular">${Math.round(Number(remainPct))}</span><span class="kpi-unit">%</span>`;
+
+  const inAddon = addonCredits > 0 && remainCredits > 0 && remainCredits <= addonCredits;
+  let paceText = "";
+  if (remainPct != null && remainPct <= 0) {
+    paceText = "本周期已用完";
+  } else if (cycle.will_exhaust_early && cycle.exhaust_at) {
+    paceText = inAddon
+      ? `已入额外包 · 预计 ${cnMonthDay(cycle.exhaust_at)} 用完`
+      : `预计 ${cnMonthDay(cycle.exhaust_at)} 用完`;
+  } else if (cycle.projected_end_remain_pct != null && remainPct != null) {
+    paceText = "按此速度，本周期够用";
+  } else {
+    paceText = "暂无消耗速率";
+  }
+
+  const toneClass = remainPct != null && remainPct <= 0 ? "danger" : inAddon ? "danger" : cycle.will_exhaust_early ? "warn" : "violet";
+  const segCls = toneClass === "danger" ? "on-danger" : toneClass === "warn" ? "on-warn" : "on-violet";
+  const remainNote = remainCredits > 0 ? ` · 余${formatWan(remainCredits)}` : "";
+
+  board.innerHTML = `
+    <article class="tui-box ${toneClass}">
+      <span class="tui-title-left"><span class="tui-bracket">[</span><span class="tui-idx">${boxIndex}</span>ai · ${esc(acctLabel)}<span class="tui-bracket">]</span></span>
+      ${resetText ? `<span class="tui-title-right tabular"><span class="tui-bracket">[</span>reset ${esc(resetText)}<span class="tui-bracket">]</span></span>` : ""}
+
+      <div class="kpi-row">
+        <div class="kpi-block">
+          <span class="kpi-label">
+            <span class="kpi-label-accent">本周期额度剩余</span>
+            ${paceText ? `<span>· ${esc(paceText)}</span>` : ""}
+          </span>
+          <div class="kpi-num-row">${pctHtml}</div>
+          <div class="meter-row">
+            ${buildSegMeter(remainPct, segCls, idealPct)}
+            ${idealPct != null ? `<span class="meter-note tabular">│ 理想 ${Number(idealPct).toFixed(1)}%${esc(remainNote)}</span>` : ""}
+          </div>
+        </div>
+        <div class="kpi-block right">
+          <span class="kpi-label">${esc(spendLabel)}</span>
+          <div class="kpi-num-row"><span class="kpi-big tabular">${esc(money(spendYuan))}</span></div>
+        </div>
+      </div>
+
+      ${buildTokenPlanPaceChart(cycle, toneClass)}
+    </article>
+  `;
+  bindTokenPlanHover(board);
+}
+
 function renderPanel(panel) {
-  renderSync(panel.power?.fetch, panel.unicom?.fetch);
+  renderSync(panel.power?.fetch, panel.unicom?.fetch, panel.tokenplan?.fetch);
   const count = renderPower(panel.power);
   renderUnicom(panel.unicom, count + 1);
+  renderTokenPlan(panel.tokenplan, count + 2);
 }
 
 async function loadPanel() {

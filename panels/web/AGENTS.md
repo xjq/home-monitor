@@ -7,14 +7,15 @@
 | Metric | SLS Logstore（默认） | `metric` 过滤 | 展示内容 |
 |---|---|---|---|
 | 家庭电量 | `home-monitor-metrics` | `home-power` | 全屋户号同屏平铺；左侧大字显示剩余可用天数、右侧大字显示余额（不展示具体用尽日期）；近 30 日用电柱状图（含日均参考线，缺失日期按 0 计入） |
-| 联通话费和流量 | `home-monitor-metrics` | `unicom-bill` | 单卡片展示本月通用流量理想消耗曲线（虚线）与实际消耗曲线（实线及差值着色）、重置时间与按当前速度的用完预测、左侧展示本月流量剩余百分比（配小圆环进度与理想刻度，同行内联重置时间与速度预测）、右侧大字显示话费余额，纵坐标显示总流量（GB），不展示各分项具体余量 |
+| 联通话费和流量 | `home-monitor-metrics` | `unicom-bill` | 与 Token Plan 并列展示；本月通用流量理想消耗曲线（虚线）与实际消耗曲线（实线及差值着色）、重置时间与速度预测、左侧剩余百分比（配分段进度条与理想刻度）、右侧大字显示话费余额 |
+| 阿里云 Token Plan | `home-monitor-metrics` | `aliyun-tokenplan` | 与联通并列展示；将主套餐与生效额外用量包合并至同一张订阅周期理想/实际消耗曲线（Credits 均以“万”为单位，底部虚线标出额外包缓冲区分界）、重置时间与预计用完时间、左侧剩余百分比与分段进度条、右侧大字显示当月 Token Plan 支出 |
 
 所有数据源共用 SLS Project `home-monitor-xjq` 和共用 Logstore `home-monitor-metrics`，查询时按 `metric` 字段过滤。单个指标查询异常时仅在对应板块提示，不影响其他指标展示。
 
 ## 设计原则
 
 - 纯只读看板：不包含分页、户号切换按钮或登录表单，所有户号与指标同屏一目了然。
-- 登录态过期时仅在顶部状态条和提醒区提示，登录操作由各 metric 各自的命令行脚本完成（例如 `metrics/home-power/scripts/login.py`、`metrics/unicom-bill/scripts/login.py`）。
+- 登录态过期时仅在顶部状态条和提醒区提示，登录操作由各 metric 各自的命令行脚本完成（例如 `metrics/home-power/scripts/login.py`、`metrics/unicom-bill/scripts/login.py`、`metrics/aliyun-tokenplan/scripts/login.py`）。
 - 静态资源 `/app.js`、`/style.css` 不需要携带访问口令，避免 HTTP 自定义域名下脚本加载失败。
 - 页面每小时自动拉取 `/api/panel` 刷新一次。
 
@@ -50,6 +51,7 @@ python3 scripts/local_dashboard.py
     - `FC_WEB_PANEL`（默认 `home-monitor-web-panel`，传给 `deploy.py` 的 `FC_DASHBOARD`）
     - `POWER_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
     - `UNICOM_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
+    - `TOKENPLAN_SLS_LOGSTORE`（默认回退到 `SLS_LOGSTORE` / `home-monitor-metrics`）
 
 ### 手动部署
 

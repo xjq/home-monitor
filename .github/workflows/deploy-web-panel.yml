@@ -52,6 +52,7 @@ jobs:
           SLS_LOGSTORE: ${{ vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
           POWER_SLS_LOGSTORE: ${{ vars.POWER_SLS_LOGSTORE || vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
           UNICOM_SLS_LOGSTORE: ${{ vars.UNICOM_SLS_LOGSTORE || vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
+          TOKENPLAN_SLS_LOGSTORE: ${{ vars.TOKENPLAN_SLS_LOGSTORE || vars.SLS_LOGSTORE || 'home-monitor-metrics' }}
           OSS_BUCKET: ${{ vars.OSS_BUCKET || 'home-monitor-secret' }}
           FC_ROLE_NAME: ${{ vars.FC_ROLE_NAME || 'home-monitor-fc' }}
           FC_DASHBOARD: ${{ vars.FC_WEB_PANEL || 'home-monitor-web-panel' }}

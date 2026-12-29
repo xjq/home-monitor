@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="家庭监控 btop 终端 TUI 风格只读看板：电费余额与近 30 日用电、联通月度理想与实际流量消耗曲线。" />
+    <meta name="description" content="家庭监控 btop 终端 TUI 风格只读看板：电费余额与近 30 日用电、联通月度流量与阿里云 Token Plan 消耗曲线。" />
     <title>btop // home-monitor</title>
     <link
       rel="icon"
@@ -30,14 +30,19 @@
           <div class="tui-box empty-card">loading power metrics…</div>
         </section>
 
-        <section id="unicom-board" aria-label="联通监控">
-          <div class="tui-box empty-card">loading unicom metrics…</div>
+        <section class="duo-grid" aria-label="联通与 Token Plan 监控">
+          <div id="unicom-board" aria-label="联通监控">
+            <div class="tui-box empty-card">loading unicom metrics…</div>
+          </div>
+          <div id="tokenplan-board" aria-label="阿里云 Token Plan 监控">
+            <div class="tui-box empty-card">loading tokenplan metrics…</div>
+          </div>
         </section>
       </main>
 
       <footer class="term-foot tabular">
         <span>sls://home-monitor-xjq/home-monitor-metrics</span>
-        <span><span class="key-tag">hover</span> inspect daily kWh · <span class="key-tag">cron</span> 08:00 CST</span>
+        <span><span class="key-tag">hover</span> inspect charts · <span class="key-tag">cron</span> 1h / 08:00 CST</span>
       </footer>
     </div>
     <script src="/app.js"></script>

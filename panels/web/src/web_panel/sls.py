@@ -25,6 +25,10 @@ def unicom_logstore_name() -> str:
     return os.environ.get("UNICOM_SLS_LOGSTORE") or os.environ.get("SLS_LOGSTORE_UNICOM") or shared_logstore_name()
 
 
+def tokenplan_logstore_name() -> str:
+    return os.environ.get("TOKENPLAN_SLS_LOGSTORE") or os.environ.get("SLS_LOGSTORE_TOKENPLAN") or shared_logstore_name()
+
+
 def region_name() -> str:
     return os.environ.get("ALIYUN_REGION") or os.environ.get("FC_REGION") or "cn-hangzhou"
 
