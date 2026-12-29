@@ -299,12 +299,13 @@ def main() -> None:
     shared_logstore = env("SLS_LOGSTORE", "home-monitor-metrics")
     power_logstore = env("POWER_SLS_LOGSTORE", shared_logstore)
     unicom_logstore = env("UNICOM_SLS_LOGSTORE", shared_logstore)
+    tokenplan_logstore = env("TOKENPLAN_SLS_LOGSTORE", shared_logstore)
     bucket = env("OSS_BUCKET", "home-monitor-secret")
     role_name = env("FC_ROLE_NAME", "home-monitor-fc")
     dashboard_name = env("FC_DASHBOARD", "home-monitor-web-panel")
 
     print(f"account={account_id} region={region}")
-    logstores = list(dict.fromkeys([power_logstore, unicom_logstore]))
+    logstores = list(dict.fromkeys([power_logstore, unicom_logstore, tokenplan_logstore]))
     role_arn = ensure_role(ak, sk, role_name, project, logstores, region, account_id)
 
     dashboard_zip = ROOT / "dist" / "dashboard.zip"
@@ -321,6 +322,7 @@ def main() -> None:
         "SLS_LOGSTORE": shared_logstore,
         "POWER_SLS_LOGSTORE": power_logstore,
         "UNICOM_SLS_LOGSTORE": unicom_logstore,
+        "TOKENPLAN_SLS_LOGSTORE": tokenplan_logstore,
         "TZ": "Asia/Shanghai",
         "DASHBOARD_TOKEN": token,
     }
@@ -344,6 +346,7 @@ def main() -> None:
         "sls_project": project,
         "power_sls_logstore": power_logstore,
         "unicom_sls_logstore": unicom_logstore,
+        "tokenplan_sls_logstore": tokenplan_logstore,
         "dashboard": dashboard_name,
         "dashboard_endpoint": url,
         "dashboard_url": f"{url}?token={token}" if url else "",

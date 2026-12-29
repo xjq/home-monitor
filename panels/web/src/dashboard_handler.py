@@ -120,8 +120,8 @@ def handler(event, context):
 
     try:
         if path == "/api/panel" and method == "GET":
-            power_store, unicom_store = make_log_stores(context)
-            return _response(200, build_panel(power_store, unicom_store), extra_headers=extra)
+            power_store, unicom_store, tokenplan_store = make_log_stores(context)
+            return _response(200, build_panel(power_store, unicom_store, tokenplan_store), extra_headers=extra)
         if method == "GET":
             resp = _static(path)
             if extra and isinstance(resp, dict):

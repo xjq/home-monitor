@@ -21,7 +21,8 @@ BEIJING = timezone(timedelta(hours=8))
 STATIC = ROOT / "src" / "dashboard" / "static"
 POWER_STORE = MemoryLogStore()
 UNICOM_STORE = MemoryLogStore()
-DEMO_NOW = int(datetime(2026, 12, 28, 8, 5, tzinfo=BEIJING).timestamp())
+TOKENPLAN_STORE = MemoryLogStore()
+DEMO_NOW = int(datetime(2026, 12, 29, 18, 20, tzinfo=BEIJING).timestamp())
 
 
 def _day_unix(day_str: str) -> int:
@@ -265,6 +266,69 @@ def seed() -> None:
         ]
     )
 
+    tp_cycle_start = int(datetime(2026, 12, 25, 0, 0, tzinfo=BEIJING).timestamp())
+    tp_cycle_end = int(datetime(2027, 1, 25, 0, 0, tzinfo=BEIJING).timestamp())
+    tp_common = {
+        "metric": "aliyun-tokenplan",
+        "source": "aliyun-modelstudio",
+        "account_label": "quanxi",
+        "plan_tier": "pro",
+        "instance_tail": "lo8u0g",
+    }
+    tp_points = [
+        (datetime(2026, 12, 25, 18, 0, tzinfo=BEIJING), 188500.0),
+        (datetime(2026, 12, 26, 18, 0, tzinfo=BEIJING), 171200.0),
+        (datetime(2026, 12, 27, 18, 0, tzinfo=BEIJING), 155400.0),
+        (datetime(2026, 12, 28, 18, 0, tzinfo=BEIJING), 141900.0),
+        (datetime(2026, 12, 29, 18, 17, tzinfo=BEIJING), 127616.79),
+    ]
+    tp_records = []
+    for snap_dt, plan_rem in tp_points:
+        snap_ts = int(snap_dt.timestamp())
+        plan_used = round(200000.0 - plan_rem, 2)
+        tp_records.append(
+            {
+                **tp_common,
+                "event_type": "usage_snapshot",
+                "__time__": snap_ts,
+                "ingested_at": snap_ts,
+                "sub_status": "VALID",
+                "auto_renew": 1,
+                "cycle_start": tp_cycle_start,
+                "cycle_end": tp_cycle_end,
+                "plan_total_credits": 200000.0,
+                "plan_used_credits": plan_used,
+                "plan_remain_credits": plan_rem,
+                "plan_used_percent": round(plan_used / 200000.0 * 100.0, 2),
+                "promo_total_credits": 0.0,
+                "promo_used_credits": 0.0,
+                "addon_active_count": 5,
+                "addon_nonempty_count": 2,
+                "addon_total_credits": 100000.0,
+                "addon_remain_credits": 36249.61,
+                "addon_cycle_credits": 36249.61,
+                "addon_nearest_expire": int(datetime(2027, 1, 14, 0, 0, tzinfo=BEIJING).timestamp()),
+                "bill_month": "2026-12",
+                "month_spend_yuan": 906.27,
+            }
+        )
+    latest_tp_ts = int(tp_points[-1][0].timestamp())
+    tp_records.append(
+        {
+            **tp_common,
+            "event_type": "fetch_log",
+            "stage": "done",
+            "status": "success",
+            "__time__": latest_tp_ts,
+            "ingested_at": latest_tp_ts,
+            "usage_written": 1,
+            "addon_written": 5,
+            "duration_ms": 860,
+            "login_expired": 0,
+        }
+    )
+    TOKENPLAN_STORE.put(tp_records)
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
@@ -280,7 +344,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if path == "/api/panel":
-            payload = json.dumps(build_panel(POWER_STORE, UNICOM_STORE, now=DEMO_NOW), ensure_ascii=False).encode("utf-8")
+            payload = json.dumps(
+                build_panel(POWER_STORE, UNICOM_STORE, TOKENPLAN_STORE, now=DEMO_NOW), ensure_ascii=False
+            ).encode("utf-8")
             self._send(200, payload, "application/json; charset=utf-8")
             return
         rel = "index.html" if path in ("", "/") else path.lstrip("/")
